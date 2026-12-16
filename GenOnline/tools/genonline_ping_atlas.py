@@ -1,10 +1,9 @@
 # Builds the map ping atlases of the shared data, one per faction (SCPingWheel512_USA.tga, _China.tga, _GLA.tga),
 # and their MappedImage INI. Each atlas holds the four map markers, the wheel and its four selection wedges.
 # The art is made from crops of Control Bar Pro (MIT, GenOnline/licenses/ControlBarPro-LICENSE.txt) in ping_atlas_source:
-# the edge and the panel glass of each faction's command bar, and the yellow tile of its general buttons.
+# the edge and the panel glass of each faction's command bar.
 # Image names end in the faction: UIPingDangerUSA, UIPingWheelChina.
 # Run it from anywhere: python GenOnline/tools/genonline_ping_atlas.py
-import colorsys
 import math
 import os
 
@@ -126,72 +125,9 @@ def glyph_layer(colours, glyph):
     return layer
 
 
-def tile_background():
-    # Control Bar Pro's yellow tile without its question mark: each row inside the frame takes the colour of its own
-    # left margin, so the gloss from the top and the darker foot stay.
-    tile = Image.open(os.path.join(SOURCE, "tile.png")).convert("RGBA")
-    w, h = tile.size
-    tp = tile.load()
-    for y in range(3, h - 3):
-        margin = sorted(tp[x, y] for x in range(5, 12))
-        colour = margin[len(margin) // 2]
-        for x in range(12, w - 12):
-            tp[x, y] = colour
-    return tile
-
-
-def recoloured(tile, colour):
-    # Moves the tile to the hue of the ping and keeps the light and saturation of every pixel, so the grey frame stays.
-    hue = colorsys.rgb_to_hsv(*[v / 255.0 for v in colour])[0]
-    out = tile.copy()
-    op = out.load()
-    for y in range(out.height):
-        for x in range(out.width):
-            r, g, b, a = op[x, y]
-            _, sat, val = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
-            nr, ng, nb = colorsys.hsv_to_rgb(hue, sat, val)
-            op[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), a)
-    return out
-
-
-def marker(tile, colours, glyph):
-    # The map marker: Control Bar Pro's coloured tile in the hue of the ping with a dark glyph, as its general tiles,
-    # on a short pointer whose tip is the bottom middle of the cell and marks the pinged spot.
-    n = CELL * SS
-    c = n / 2.0
-    tw, th = s(88), s(58)
-    tx, ty = int(c - tw / 2.0), s(4)
-    face = recoloured(tile, colours[1]).resize((tw, th), Image.LANCZOS)
-    dark = (14, 14, 14)
-
-    shape = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(shape).polygon([(c - s(13), ty + th - s(4)), (c + s(13), ty + th - s(4)), (c, n - s(2))], fill=255)
-    shape.paste(face.getchannel("A"), (tx, ty), face.getchannel("A"))
-    out = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    shadow = shape.filter(ImageFilter.GaussianBlur(s(3))).point(lambda v: v * 160 // 255)
-    out.paste(Image.new("RGBA", (n, n), (0, 0, 0, 255)), (s(2), s(3)), shadow)
-
-    pointer = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(pointer).polygon([(c - s(13), ty + th - s(4)), (c + s(13), ty + th - s(4)), (c, n - s(2))], fill=255)
-    out.paste(Image.new("RGBA", (n, n), dark + (255,)), (0, 0), pointer)
-    inner = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(inner).polygon([(c - s(10), ty + th - s(4)), (c + s(10), ty + th - s(4)), (c, n - s(7))], fill=255)
-    out.paste(Image.new("RGBA", (n, n), lerp(colours[1], (0, 0, 0), 0.35) + (255,)), (0, 0), inner)
-    out.alpha_composite(face, (tx, ty))
-
-    # the glyph is dark on the tile, as the question mark on the yellow tile it comes from
-    mask = Image.new("L", (n, n), 0)
-    glyph(mask)
-    size = int(th * 1.12)
-    mask = mask.resize((size, size), Image.LANCZOS)
-    gx, gy = int(c - size / 2.0), int(ty + th / 2.0 - size / 2.0)
-    light = Image.new("L", (n, n), 0)
-    light.paste(mask, (gx, gy + s(1)))
-    out.paste(Image.new("RGBA", (n, n), lerp(colours[0], (255, 255, 255), 0.35) + (150,)), (0, 0), light.point(lambda v: v * 150 // 255))
-    body = Image.new("L", (n, n), 0)
-    body.paste(mask, (gx, gy))
-    out.paste(Image.new("RGBA", (n, n), (26, 24, 20, 255)), (0, 0), body)
-    return out.resize((CELL, CELL), Image.LANCZOS)
+def marker(colours, glyph):
+    # The map marker is the glyph of the wheel on its own, with the same dark halo, so it reads over any ground.
+    return glyph_layer(colours, glyph).resize((CELL, CELL), Image.LANCZOS)
 
 
 def ring_from_strip(img, strip, r_out, width, repeats, phase=0.0):
@@ -376,13 +312,12 @@ def mapped_image(name, texture, x, y, w, h):
 
 def main():
     data = os.path.join(HERE, "..", "data", "core")
-    tile = tile_background()
     entries = []
     for faction in ("USA", "China", "GLA"):
         texture = "SCPingWheel512_%s.tga" % faction
         atlas = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
         for index, name in enumerate(ICON_NAMES):
-            cell = marker(tile, ICON_COLOURS[index], GLYPHS[index])
+            cell = marker(ICON_COLOURS[index], GLYPHS[index])
             atlas.alpha_composite(cell, (ICON_X[index], 8))
             entries.append(mapped_image(name + faction, texture, ICON_X[index], 8, CELL, CELL))
 

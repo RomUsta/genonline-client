@@ -5851,7 +5851,8 @@ static const Real PING_RING_MAX_RADIUS = 36.0f;	///< in screen pixels
 static const Real PING_RING_PULSE_FRAMES = (Real)LOGICFRAMES_PER_SECOND * 0.8f;
 static const Int  PING_RING_SEGMENTS = 18;
 static const Real PING_LINE_WIDTH = 2.0f;
-static const Int  PING_MARKER_SIZE = 56;					///< the marker art is square, with the tip of its pointer at the bottom middle
+static const Int  PING_MARKER_SIZE = 44;					///< the glyph above the spot, in screen pixels
+static const Int  PING_STEM_HEIGHT = 28;					///< the stem from the spot up to the glyph, in screen pixels
 static const Real PING_MARKER_POP_SECONDS = 0.2f;
 static const Real PING_RING_FLATTEN = 0.5f;				///< the rings lie on the ground, so they are drawn as flat ellipses
 
@@ -6029,13 +6030,18 @@ void InGameUI::drawPings()
 		drawPingRing(screen.x, screen.y, PING_RING_MAX_RADIUS * pulse, GameMakeColor(rgb[0], rgb[1], rgb[2], (UnsignedByte)(a * (1.0f - pulse))));
 		drawPingRing(screen.x, screen.y, PING_RING_MAX_RADIUS * 0.3f, pingColor);
 
-		// the marker stands on the spot and pops in from a larger size when the ping arrives
+		// a thin stem in the ping colour rises from the spot, and the glyph floats on top of it
+		const Int stemTop = screen.y - PING_STEM_HEIGHT;
+		TheDisplay->drawLine(screen.x, screen.y, screen.x, stemTop, 3.0f, dropColor);
+		TheDisplay->drawLine(screen.x, screen.y, screen.x, stemTop, 1.0f, pingColor);
+
+		// the glyph pops in from a larger size when the ping arrives
 		const Real popFraction = elapsedFrames / ((Real)LOGICFRAMES_PER_SECOND * PING_MARKER_POP_SECONDS);
 		const Real scale = popFraction < 1.0f ? 1.0f + 0.5f * (1.0f - popFraction) : 1.0f;
 		const Int half = REAL_TO_INT(PING_MARKER_SIZE * 0.5f * scale);
 		const Image *image = getPingImage(ping->m_type);
 		if (image)
-			TheDisplay->drawImage(image, screen.x - half, screen.y - 2 * half, screen.x + half, screen.y, imageColor);
+			TheDisplay->drawImage(image, screen.x - half, stemTop - 2 * half, screen.x + half, stemTop, imageColor);
 
 		// the name of the player who pinged sits above the marker in their colour, with a dark outline
 		if (ping->m_label)
@@ -6045,7 +6051,7 @@ void InGameUI::drawPings()
 			Int width, height;
 			ping->m_label->getSize(&width, &height);
 			const Int x = screen.x - (width / 2);
-			const Int y = screen.y - 2 * half - height;
+			const Int y = stemTop - 2 * half - height + 4;
 			const Int outline[4][2] = { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
 			for (Int i = 0; i < 4; ++i)
 				ping->m_label->draw(x + outline[i][0], y + outline[i][1], dropColor, 0, 0, 0);

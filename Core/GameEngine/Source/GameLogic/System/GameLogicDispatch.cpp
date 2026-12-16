@@ -2403,18 +2403,19 @@ bool GameLogic::onPingLocation(MAYBE_UNUSED GameMessage *msg)
 	// player names are untrusted, so never let them reach a format string
 	TheInGameUI->messageNoFormat(message);
 
-	// Each ping has its own interface sound, so allies tell them apart without looking. The sounds are player sounds
-	// owned by the receiving player, so every ally and observer that gets the ping hears it wherever the camera is.
-	const char *pingSoundName = "GUIBlip";
+	// Each ping has its own sound, so allies tell them apart without looking. The sounds of GenOnlinePings.ini pan towards the
+	// pinged spot and stay audible anywhere on the map, and the receiving player owns them, so every ally and observer hears it.
+	const char *pingSoundName = "GenOnlinePingOnMyWay";
 	switch (pingType)
 	{
-		case UI_PING_DANGER:				pingSoundName = "RadarNotifyUnderAttack"; break;
-		case UI_PING_ENEMY_MISSING:	pingSoundName = "RadarPing"; break;
-		case UI_PING_ASSIST:				pingSoundName = "GUICommunicatorIncoming"; break;
+		case UI_PING_DANGER:				pingSoundName = "GenOnlinePingDanger"; break;
+		case UI_PING_ENEMY_MISSING:	pingSoundName = "GenOnlinePingEnemyMissing"; break;
+		case UI_PING_ASSIST:				pingSoundName = "GenOnlinePingAssist"; break;
 		default:										break;
 	}
 	AudioEventRTS pingSound(pingSoundName);
 	pingSound.setPlayerIndex(localPlayer->getPlayerIndex());
+	pingSound.setPosition(&pos);
 	TheAudio->addAudioEvent(&pingSound);
 
 	return true;
