@@ -787,6 +787,13 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onSetBeaconText(msg, currentlySelectedGroup);
 			break;
 		}
+#if defined(GENONLINE)
+		case GameMessage::MSG_PING_LOCATION:
+		{
+			onPingLocation(msg);
+			break;
+		}
+#endif
 		case GameMessage::MSG_SELF_DESTRUCT:
 		{
 			onSelfDestruct(msg);
@@ -2337,6 +2344,82 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 
 	return true;
 }
+
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 16/12/2026 Map pings. This handler runs on every client but only produces
+// client side feedback, so it must never touch logic state.
+bool GameLogic::onPingLocation(MAYBE_UNUSED GameMessage *msg)
+{
+	if (msg == nullptr
+		|| msg->getArgumentCount() != 2
+		|| msg->getArgumentDataType(0) != ARGUMENTDATATYPE_LOCATION
+		|| msg->getArgumentDataType(1) != ARGUMENTDATATYPE_INTEGER)
+	{
+		return false;
+	}
+
+	Player *msgPlayer = getMessagePlayer(msg);
+	Player *localPlayer = ThePlayerList->getLocalPlayer();
+	if (msgPlayer == nullptr
+		|| localPlayer == nullptr
+		|| msgPlayer->isPlayerObserver()
+		|| msgPlayer->isPlayerDead())
+		return false;
+
+	const Bool isSelf = (msgPlayer == localPlayer);
+	const Bool isObserverRecipient = localPlayer->isPlayerObserver();
+	if (!isSelf && !isObserverRecipient)
+	{
+		Team *senderTeam = msgPlayer->getDefaultTeam();
+		Team *localTeam = localPlayer->getDefaultTeam();
+		if (senderTeam == nullptr
+			|| localTeam == nullptr
+			|| msgPlayer->getRelationship(localTeam) != ALLIES
+			|| localPlayer->getRelationship(senderTeam) != ALLIES)
+		{
+			return false;
+		}
+	}
+
+	Coord3D pos = msg->getArgument(0)->location;
+	Region3D extent;
+	TheTerrainLogic->getExtent(&extent);
+	if (pos.x < extent.lo.x || pos.x > extent.hi.x || pos.y < extent.lo.y || pos.y > extent.hi.y)
+		pos = TheTerrainLogic->findClosestEdgePoint(&pos);
+	pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+
+	Int typeArg = msg->getArgument(1)->integer;
+	if (typeArg < 0 || typeArg >= UI_PING_COUNT)
+		typeArg = UI_PING_ENEMY_MISSING;
+	const UiPingType pingType = (UiPingType)typeArg;
+
+	if (!TheInGameUI->addPing(&pos, pingType, msgPlayer->getPlayerIndex()))
+		return true;
+
+	TheRadar->createPlayerEvent(msgPlayer, &pos, RADAR_EVENT_INFORMATION);
+
+	UnicodeString message;
+	message.format(L"%ls: %ls", msgPlayer->getPlayerDisplayName().str(), TheInGameUI->getPingText(pingType).str());
+	// player names are untrusted, so never let them reach a format string
+	TheInGameUI->messageNoFormat(message);
+
+	// Each ping has its own interface sound, so allies tell them apart without looking. The sounds are player sounds
+	// owned by the receiving player, so every ally and observer that gets the ping hears it wherever the camera is.
+	const char *pingSoundName = "GUIBlip";
+	switch (pingType)
+	{
+		case UI_PING_DANGER:				pingSoundName = "RadarNotifyUnderAttack"; break;
+		case UI_PING_ENEMY_MISSING:	pingSoundName = "RadarPing"; break;
+		case UI_PING_ASSIST:				pingSoundName = "GUICommunicatorIncoming"; break;
+		default:										break;
+	}
+	AudioEventRTS pingSound(pingSoundName);
+	pingSound.setPlayerIndex(localPlayer->getPlayerIndex());
+	TheAudio->addAudioEvent(&pingSound);
+
+	return true;
+}
+#endif
 
 bool GameLogic::onSelfDestruct(MAYBE_UNUSED GameMessage *msg)
 {

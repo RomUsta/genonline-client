@@ -189,6 +189,10 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "END_WAYPOINTS",														GameMessage::MSG_META_END_WAYPOINTS },
 	{ "BEGIN_PREFER_SELECTION",										GameMessage::MSG_META_BEGIN_PREFER_SELECTION },
 	{ "END_PREFER_SELECTION",											GameMessage::MSG_META_END_PREFER_SELECTION },
+#if defined(GENONLINE)
+	{ "BEGIN_PING_WHEEL",											GameMessage::MSG_META_BEGIN_PING_WHEEL },
+	{ "END_PING_WHEEL",												GameMessage::MSG_META_END_PING_WHEEL },
+#endif
 
 	{ "TAKE_SCREENSHOT",													GameMessage::MSG_META_TAKE_SCREENSHOT },
 	{ "TAKE_SCREENSHOT_PNG",											GameMessage::MSG_META_TAKE_SCREENSHOT_PNG },

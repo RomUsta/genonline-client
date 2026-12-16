@@ -65,6 +65,9 @@
 #include "GameClient/GameText.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/GUICallbacks.h"
+#if defined(GENONLINE)
+#include "GameClient/Mouse.h"
+#endif
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/SelectionInfo.h"
@@ -1064,6 +1067,81 @@ static void viewCommandCenter()
 		// @todo. Find their starting position and look at that instead?
 	}
 }
+
+#if defined(GENONLINE)
+//----------------- Map pings ----------------------------------------------
+
+// GenOnline @feature arcticdolphin 16/12/2026 Map pings. Resolves the world position under the given screen pixel,
+// accepting both the tactical view and the radar so allies can be pointed at off screen spots.
+static Bool pingPixelToWorld( const ICoord2D& pixel, Coord3D *world )
+{
+	if (rts::localPlayerHasRadar() && TheRadar->screenPixelToWorld( &pixel, world ))
+		return TRUE;
+
+	return TheTacticalView->screenToTerrain( &pixel, world );
+}
+
+static Bool canPing()
+{
+	Player *localPlayer = ThePlayerList->getLocalPlayer();
+	return TheGameLogic->isInGame()
+		&& !TheGameLogic->isInShellGame()
+		&& !TheGameLogic->isInReplayGame()
+		&& localPlayer != nullptr
+		&& localPlayer->isPlayerActive();
+}
+
+static Bool isTextInputActive()
+{
+	if (IsInGameChatActive())
+		return TRUE;
+
+	GameWindow *focus = TheWindowManager ? TheWindowManager->winGetFocus() : nullptr;
+	return focus != nullptr && BitIsSet(focus->winGetStyle(), GWS_ENTRY_FIELD);
+}
+
+static void sendPing( UiPingType type, const Coord3D& world )
+{
+	// throttle so a held down key cannot flood the network
+	static UnsignedInt s_nextAllowedPingFrame = 0;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (now < s_nextAllowedPingFrame)
+	{
+		// GameLogic frame numbers restart between matches in the same process.
+		if (s_nextAllowedPingFrame - now <= LOGICFRAMES_PER_SECOND)
+			return;
+		s_nextAllowedPingFrame = 0;
+	}
+
+	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_PING_LOCATION );
+	msg->appendLocationArgument( world );
+	msg->appendIntegerArgument( type );
+
+	s_nextAllowedPingFrame = now + LOGICFRAMES_PER_SECOND;
+}
+
+static void beginPingWheel()
+{
+	if (!canPing() || isTextInputActive())
+		return;
+
+	const ICoord2D& mousePos = TheMouse->getMouseStatus()->pos;
+
+	Coord3D world;
+	if (!pingPixelToWorld( mousePos, &world ))
+		return;
+
+	TheInGameUI->openPingWheel( &world, &mousePos );
+}
+
+static void endPingWheel()
+{
+	UiPingType type = UI_PING_ENEMY_MISSING;
+	Coord3D world;
+	if (TheInGameUI->closePingWheel( &type, &world ) && canPing())
+		sendPing( type, world );
+}
+#endif
 
 
 
@@ -4050,6 +4128,18 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			TheInGameUI->setPreferSelectionMode( false );
 			break;
 
+#if defined(GENONLINE)
+		//-----------------------------------------------------------------------------------------
+		case GameMessage::MSG_META_BEGIN_PING_WHEEL:
+			beginPingWheel();
+			break;
+
+		//-----------------------------------------------------------------------------------------
+		case GameMessage::MSG_META_END_PING_WHEEL:
+			endPingWheel();
+			break;
+#endif
+
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_END_WAYPOINTS:
 //			DEBUG_ASSERTCRASH( TheInGameUI->isInWaypointMode(), ("Clearing m_waypointMode but it's already clear!") );
@@ -4060,11 +4150,18 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_BEGIN_FORCEATTACK:
 			TheInGameUI->setForceAttackMode( true );
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 16/12/2026 Holding Ctrl also arms the ping wheel, which shows only when Ctrl is held without a click.
+			beginPingWheel();
+#endif
 			break;
 
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_END_FORCEATTACK:
 			TheInGameUI->setForceAttackMode( false );
+#if defined(GENONLINE)
+			endPingWheel();
+#endif
 			break;
 
 		// --------------------------------------------------------------------------------------------
