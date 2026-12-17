@@ -375,6 +375,10 @@ void GenerateMinefieldBehavior::placeMines()
 		return;
 
 	m_generated = true;
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 17/12/2026 The object may hold the upgrade of the mines already, so placed mines look for it once.
+	onObjectUpgraded();
+#endif
 
 	const Object* obj = getObject();
 	const GenerateMinefieldBehaviorModuleData* d = getGenerateMinefieldBehaviorModuleData();
@@ -489,11 +493,28 @@ UpdateSleepTime GenerateMinefieldBehavior::update()
 			}
 		}
 
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 17/12/2026 The object only gains upgrades in Object::giveUpgrade, which wakes this module, so it sleeps instead of looking every frame.
+		return UPDATE_SLEEP_FOREVER;
+#else
 		return UPDATE_SLEEP_NONE;
+#endif
 	}
 
 	return UPDATE_SLEEP_FOREVER;
 }
+
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void GenerateMinefieldBehavior::onObjectUpgraded()
+{
+	if (!m_upgraded && m_generated && getGenerateMinefieldBehaviorModuleData()->m_upgradable)
+	{
+		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+	}
+}
+#endif
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */

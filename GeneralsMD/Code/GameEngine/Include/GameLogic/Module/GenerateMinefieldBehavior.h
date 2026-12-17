@@ -90,6 +90,10 @@ public:
 	virtual void onDie( const DamageInfo *damageInfo ) override;
 
 	void setMinefieldTarget(const Coord3D* pos);
+#if defined(GENONLINE)
+	/// Wakes an upgradable minefield that waits for the upgrade of its mines.
+	void onObjectUpgraded();
+#endif
 
 protected:
 

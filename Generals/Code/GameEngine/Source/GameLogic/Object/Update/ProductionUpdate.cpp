@@ -492,6 +492,50 @@ void ProductionUpdate::cancelAllUnitsOfType( const ThingTemplate *unitType)
 
 }
 
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+// GenOnline @performance arcticdolphin 17/12/2026 An idle production queue sleeps until its next door or construction complete change.
+// Every change happens on the first frame its strict time check passes, so waking then keeps the same frames.
+//-------------------------------------------------------------------------------------------------
+UpdateSleepTime ProductionUpdate::calcIdleSleepTime() const
+{
+	const ProductionUpdateModuleData *d = getProductionUpdateModuleData();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	UnsignedInt wakeFrame = 0;
+	const auto wakeAt = [&wakeFrame](UnsignedInt frame) { if( wakeFrame == 0 || frame < wakeFrame ) wakeFrame = frame; };
+
+	if( m_flagsDirty )
+		return UPDATE_SLEEP_NONE;
+
+	if( m_constructionCompleteFrame )
+		wakeAt( m_constructionCompleteFrame + d->m_constructionCompleteDuration + 1 );
+
+	// Doors only change while there are door animations, and a held door waits for setHoldDoorOpen to wake the module.
+	if( d->m_numDoorAnimations > 0 )
+	{
+		for( Int i = 0; i < DOOR_COUNT_MAX; ++i )
+		{
+			if( m_doors[i].m_doorOpenedFrame )
+				wakeAt( m_doors[i].m_doorOpenedFrame + d->m_doorOpeningTime + 1 );
+			else if( m_doors[i].m_doorWaitOpenFrame )
+			{
+				if( !m_doors[i].m_holdOpen )
+					wakeAt( m_doors[i].m_doorWaitOpenFrame + d->m_doorWaitOpenTime + 1 );
+			}
+			else if( m_doors[i].m_doorClosedFrame && !m_doors[i].m_holdOpen )
+				wakeAt( m_doors[i].m_doorClosedFrame + d->m_doorClosingTime + 1 );
+		}
+	}
+
+	if( wakeFrame == 0 )
+		return UPDATE_SLEEP_FOREVER;
+	if( wakeFrame <= now + 1 )
+		return UPDATE_SLEEP_NONE;
+	return (UpdateSleepTime)(wakeFrame - now);
+}
+
+#endif
+
 //-------------------------------------------------------------------------------------------------
 /** Update the door behavior */
 //-------------------------------------------------------------------------------------------------
@@ -620,7 +664,12 @@ UpdateSleepTime ProductionUpdate::update()
 
 	// if nothing in the queue get outta here
 	if( production == nullptr )
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 17/12/2026 An empty queue sleeps until its next door or construction complete change instead of running every frame.
+		return calcIdleSleepTime();
+#else
 		return UPDATE_SLEEP_NONE;
+#endif
 
 	//
 	// if we've become OBJECT_STATUS_SOLD, halt all production ... leave things in the
@@ -974,6 +1023,11 @@ void ProductionUpdate::addToProductionQueue( ProductionEntry *production )
 	// we now have one more production item
 	++m_productionCount;
 
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 17/12/2026 An empty queue sleeps, so a new entry wakes it.
+	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
+#endif
+
 	// when something is in the queue ... we are in the actively constructing state
 	Drawable *draw = getObject()->getDrawable();
 	if( draw )
@@ -1215,6 +1269,10 @@ void ProductionUpdate::setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt)
 	{
 		DoorInfo& door = m_doors[exitDoor];
 		door.m_holdOpen = holdIt;
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 17/12/2026 An idle module sleeps while a door is held, so holding or releasing a door wakes it.
+		setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
+#endif
 		if (holdIt && door.m_doorOpenedFrame == 0 && door.m_doorWaitOpenFrame == 0 && door.m_doorClosedFrame == 0)
 		{
 			door.m_doorOpenedFrame = TheGameLogic->getFrame();

@@ -92,6 +92,9 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/PowerPlantUpgrade.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#if defined(GENONLINE)
+#include "GameLogic/Module/GenerateMinefieldBehavior.h"
+#endif
 #include "GameLogic/Module/RadarUpgrade.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SpawnBehavior.h"
@@ -4688,6 +4691,16 @@ void Object::giveUpgrade( const UpgradeTemplate *upgradeT )
 	if (upgradeT)
 	{
 		m_objectUpgradesCompleted.set( upgradeT->getUpgradeMask() );
+
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 17/12/2026 An upgradable minefield sleeps until the object gains an upgrade, so the new upgrade wakes it.
+		static const NameKeyType minefieldKey = NAMEKEY("GenerateMinefieldBehavior");
+		for (BehaviorModule** module = m_behaviors; *module; ++module)
+		{
+			if ((*module)->getModuleNameKey() == minefieldKey)
+				static_cast<GenerateMinefieldBehavior*>(*module)->onObjectUpgraded();
+		}
+#endif
 
 		//
 		// iterate through all the upgrade modules of this object and call the method to

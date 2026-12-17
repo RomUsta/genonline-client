@@ -258,6 +258,9 @@ protected:
 	Bool cancelUnitCreate( ProductionEntry *production );
 
 	void updateDoors();														///< update the door behavior
+#if defined(GENONLINE)
+	UpdateSleepTime calcIdleSleepTime() const;				///< how long an empty queue can sleep until a door or the construction complete state changes
+#endif
 
 	struct DoorInfo
 	{
