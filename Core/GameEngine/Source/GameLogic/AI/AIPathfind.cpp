@@ -2695,6 +2695,131 @@ Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const
 
 	return nullptr;
 }
+#if defined(GENONLINE)
+// A search that has examined this many cells without reaching the goal checks once whether the goal sits in a closed region.
+constexpr const Int GENONLINE_POCKET_CHECK_AFTER_CELLS = 4000;
+constexpr const Int GENONLINE_POCKET_MAX_CELLS = 64;
+
+// Returns the number of cells around the goal that the object can enter when that region is closed and does not touch the start, otherwise -1.
+// The fine search enters a ground cell only when it passes the same test, so a closed region means the search can only fail.
+Int Pathfinder::genOnlineGoalPocketCells(const Object *obj, const LocomotorSet& locomotorSet, PathfindCell *goalCell,
+	const ICoord2D &startCellNdx, Bool centerInCell, Int radius, Int maxCells)
+{
+	if (goalCell == nullptr || goalCell->getLayer() != LAYER_GROUND || maxCells <= 0)
+		return -1;
+	// A dozer may enter allied obstacle cells, which the test below does not model.
+	if (obj != nullptr && (obj->getLayer() != LAYER_GROUND || obj->isKindOf(KINDOF_DOZER)))
+		return -1;
+
+	PathfindLayerEnum usedLayers[LAYER_LAST + 1];
+	Int numUsedLayers = 0;
+	for (Int layer = LAYER_GROUND + 1; layer <= LAYER_LAST; ++layer)
+	{
+		if (!m_layers[layer].isUnused())
+			usedLayers[numUsedLayers++] = (PathfindLayerEnum)layer;
+	}
+
+	// The examined cells live in an open addressing table that a new generation number clears.
+	static std::vector<UnsignedInt> s_keys;
+	static std::vector<UnsignedInt> s_generation;
+	static std::vector<ICoord2D> s_queue;
+	static UnsignedInt s_currentGeneration = 0;
+	size_t tableSize = 1024;
+	while (tableSize < (size_t)maxCells * 32)
+		tableSize *= 2;
+	if (s_keys.size() < tableSize)
+	{
+		s_keys.assign(tableSize, 0);
+		s_generation.assign(tableSize, 0);
+	}
+	const size_t tableMask = s_keys.size() - 1;
+	++s_currentGeneration;
+	if (s_currentGeneration == 0)
+	{
+		std::fill(s_generation.begin(), s_generation.end(), 0u);
+		s_currentGeneration = 1;
+	}
+	s_queue.clear();
+
+	const Bool isCrusher = obj ? obj->getCrusherLevel() > 0 : false;
+	const LocomotorSurfaceTypeMask surfaces = locomotorSet.getValidSurfaces();
+	Int examined = 0;
+	const Int maxExamined = maxCells * 9;
+
+	// Returns 1 for a new cell the object can enter, 0 for a new blocked cell or one already examined, and -1 when no answer is possible.
+	auto examine = [&](Int x, Int y) -> Int
+	{
+		if (x == startCellNdx.x && y == startCellNdx.y)
+			return -1;
+		const UnsignedInt key = (((UnsignedInt)(x & 0xFFFF)) << 16) | (UnsignedInt)(y & 0xFFFF);
+		size_t slot = (size_t)((key * 2654435761u) >> 7) & tableMask;
+		while (s_generation[slot] == s_currentGeneration)
+		{
+			if (s_keys[slot] == key)
+				return 0;
+			slot = (slot + 1) & tableMask;
+		}
+		if (++examined > maxExamined)
+			return -1;
+		s_generation[slot] = s_currentGeneration;
+		s_keys[slot] = key;
+
+		PathfindCell *cell = getCell(LAYER_GROUND, x, y);
+		if (cell == nullptr)
+			return 0;
+		// A bridge or wall over the cell lets a path change layer there without this test.
+		for (Int i = 0; i < numUsedLayers; ++i)
+		{
+			if (m_layers[usedLayers[i]].getCell(x, y) != nullptr)
+				return -1;
+		}
+		if (cell->getConnectLayer() != LAYER_INVALID)
+			return -1;
+		if (!validMovementPosition(isCrusher, surfaces, cell))
+			return 0;
+		TCheckMovementInfo info;
+		info.cell.x = x;
+		info.cell.y = y;
+		info.layer = LAYER_GROUND;
+		info.centerInCell = centerInCell;
+		info.radius = radius;
+		info.considerTransient = false;
+		info.acceptableSurfaces = surfaces;
+		if (!checkForMovement(obj, info) || info.enemyFixed)
+			return 0;
+		return 1;
+	};
+
+	const Int goalResult = examine(goalCell->getXIndex(), goalCell->getYIndex());
+	if (goalResult <= 0)
+		return goalResult;
+	s_queue.push_back(ICoord2D{ goalCell->getXIndex(), goalCell->getYIndex() });
+
+	for (size_t head = 0; head < s_queue.size(); ++head)
+	{
+		const ICoord2D current = s_queue[head];
+		for (Int dy = -1; dy <= 1; ++dy)
+		{
+			for (Int dx = -1; dx <= 1; ++dx)
+			{
+				if (dx == 0 && dy == 0)
+					continue;
+				const Int result = examine(current.x + dx, current.y + dy);
+				if (result < 0)
+					return -1;
+				if (result > 0)
+				{
+					if ((Int)s_queue.size() >= maxCells)
+						return -1;
+					s_queue.push_back(ICoord2D{ current.x + dx, current.y + dy });
+				}
+			}
+		}
+	}
+	return (Int)s_queue.size();
+}
+#endif
+
 /**
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
@@ -2834,6 +2959,19 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 		m_isTunneling = true;
 	}
 
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 17/12/2026 A goal the object cannot enter or that sits in a closed region only fails after the search examined every reachable cell.
+	const Bool genOnlineCheckPocket = !m_isTunneling;
+	Bool genOnlinePocketChecked = false;
+	if (genOnlineCheckPocket && genOnlineGoalPocketCells(obj, locomotorSet, goalCell, startCellNdx, centerInCell, radius, 1) >= 0)
+	{
+		m_isTunneling = false;
+		goalCell->releaseInfo();
+		parentCell->releaseInfo();
+		return nullptr;
+	}
+#endif
+
 	parentCell->startPathfind(goalCell);
 
 	// initialize "open" list to contain start cell
@@ -2911,6 +3049,14 @@ Path *Pathfinder::internalFindPath( Object *obj, const LocomotorSet& locomotorSe
 
 		cellCount += examineNeighboringCells(parentCell, goalCell, locomotorSet, isHuman, centerInCell, radius, startCellNdx, obj, NO_ATTACK);
 
+#if defined(GENONLINE)
+		if (genOnlineCheckPocket && !genOnlinePocketChecked && cellCount > GENONLINE_POCKET_CHECK_AFTER_CELLS)
+		{
+			genOnlinePocketChecked = true;
+			if (genOnlineGoalPocketCells(obj, locomotorSet, goalCell, startCellNdx, centerInCell, radius, GENONLINE_POCKET_MAX_CELLS) >= 0)
+				break;
+		}
+#endif
 	}
 
 	// failure - goal cannot be reached
