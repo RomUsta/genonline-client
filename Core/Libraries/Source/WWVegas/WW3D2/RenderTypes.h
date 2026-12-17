@@ -331,6 +331,7 @@ struct RenderRoadRelief
     float parallax_depth = 0.0f;
     float parallax_fade_start = 0.0f;
     float parallax_fade_end = 0.0f;
+    float v_per_u = 1.0f;
 };
 
 struct RenderRoadDraw

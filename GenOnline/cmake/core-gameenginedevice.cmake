@@ -13,6 +13,7 @@ target_sources(corei_gameenginedevice_private INTERFACE
     Include/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.h
     Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadBends.cpp
     Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.cpp
+    Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadSwitches.cpp
 )
 
 if(RTS_NEEDS_LEGACY_MEDIA)

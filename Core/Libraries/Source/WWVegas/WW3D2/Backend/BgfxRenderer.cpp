@@ -1671,6 +1671,7 @@ void Renderer::Draw_Road(const RenderRoadDraw & road, unsigned int start_index, 
     bgfx_road.relief.parallax_depth = road.relief.parallax_depth;
     bgfx_road.relief.parallax_fade_start = road.relief.parallax_fade_start;
     bgfx_road.relief.parallax_fade_end = road.relief.parallax_fade_end;
+    bgfx_road.relief.v_per_u = road.relief.v_per_u;
     BgfxBackend::Draw_Road(bgfx_road, static_cast<unsigned short>(start_index), static_cast<unsigned short>(polygon_count),
                            static_cast<unsigned short>(min_vertex_index), static_cast<unsigned short>(vertex_count));
 }

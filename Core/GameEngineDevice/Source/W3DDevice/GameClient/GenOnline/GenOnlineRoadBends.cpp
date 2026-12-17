@@ -111,7 +111,7 @@ static Real lineHeight(const Vector2 &bottom, const Vector2 &top, Real halfWidth
 
 // The ends match the end columns of the straights. Between them the arc follows the drawn surface,
 // lifted as far as the straights float above it at each end, so no step shows at the joins.
-static void arcHeights(const Vector2 *top, const Vector2 *bottom, Int pieces, Real halfWidth, Real *z)
+void W3DRoadBuffer::arcHeights(const Vector2 *top, const Vector2 *bottom, Int pieces, Real halfWidth, Real *z)
 {
 	Real cellMax[GenOnlineRoadArc::MAX_PIECES + 1];
 	Real surface[GenOnlineRoadArc::MAX_PIECES + 1];
@@ -239,7 +239,7 @@ void W3DRoadBuffer::loadArc(RoadSegment *pRoad, Real uOffset)
 
 static Bool isChainPiece(const RoadSegment &road)
 {
-	return road.m_type == SEGMENT || road.m_type == CURVE;
+	return road.m_type == SEGMENT || road.m_type == CURVE || road.m_type == SWITCH_UNDER;
 }
 
 // Each straight and arc starts its texture where the piece before it on the same road ended.
@@ -273,6 +273,9 @@ void W3DRoadBuffer::chainTextureStarts(Real *uStart)
 				if (m_roads[cur].m_type == CURVE && m_roads[cur].m_curveRadius > 0.0f) {
 					const Real half = length/(2.0f*m_roads[cur].m_curveRadius);
 					length = 2.0f*m_roads[cur].m_curveRadius*WWMath::Asin(half < 1.0f ? half : 1.0f);
+				}
+				if (m_roads[cur].m_type == SWITCH_UNDER) {
+					length = switchLength(&m_roads[cur]);
 				}
 				// A piece walked backwards ends its texture here, so it starts one length earlier.
 				const Real du = length/(4.0f*m_roads[cur].m_scale);
@@ -318,6 +321,14 @@ void W3DRoadBuffer::preloadSmoothSegmentsAndArcs()
 			preloadRoadSegmentAt(&m_roads[curRoad], uStart[curRoad]);
 		} else if (m_roads[curRoad].m_type == CURVE) {
 			loadArc(&m_roads[curRoad], uStart[curRoad]);
+		}
+	}
+	// Switches load after the straights because a merge reads the main road as laid.
+	for (Int curRoad=0; curRoad<m_numRoads; curRoad++) {
+		const Bool topLayer = (m_roads[curRoad].m_type == SWITCH_RAILS);
+		if (topLayer || m_roads[curRoad].m_type == SWITCH_UNDER) {
+			const Int branch = (topLayer && curRoad > 0) ? curRoad-1 : curRoad;
+			loadSwitch(&m_roads[curRoad], uStart[branch], topLayer);
 		}
 	}
 	delete[] uStart;

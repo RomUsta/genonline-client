@@ -12583,7 +12583,7 @@ void BgfxBackend::Set_Road_Relief(const RenderBackendRoadRelief & relief)
     g_draw.roadEye[0] = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14]);
     g_draw.roadEye[1] = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14]);
     g_draw.roadEye[2] = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14]);
-    g_draw.roadEye[3] = 1.0f;
+    g_draw.roadEye[3] = (relief.v_per_u > 1.0f) ? relief.v_per_u : 1.0f;
 }
 
 void BgfxBackend::Begin_Projected_Overlay(const RenderBackendShroud & shroud)

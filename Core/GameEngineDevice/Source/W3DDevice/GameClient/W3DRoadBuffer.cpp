@@ -144,6 +144,9 @@ m_stackingOrder(0),
 m_uniqueID(-1)
 #if defined(GENONLINE)
 ,m_reliefTexture(nullptr)
+,m_railsTexture(nullptr)
+,m_railsReliefTexture(nullptr)
+,m_numTopLayerIndices(0)
 #endif
 {
 }
@@ -160,6 +163,8 @@ RoadType::~RoadType()
 	REF_PTR_RELEASE(m_indexRoad);
 #if defined(GENONLINE)
 	REF_PTR_RELEASE(m_reliefTexture);
+	REF_PTR_RELEASE(m_railsTexture);
+	REF_PTR_RELEASE(m_railsReliefTexture);
 #endif
 }
 
@@ -202,8 +207,14 @@ void RoadType::loadTexture(AsciiString path, Int ID)
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 17/12/2026 Only the shader pipeline draws relief maps, so the fixed function path does not load them.
 	REF_PTR_RELEASE(m_reliefTexture);
-	if (Renderer::Has_Shader_Pipeline())
+	REF_PTR_RELEASE(m_railsTexture);
+	REF_PTR_RELEASE(m_railsReliefTexture);
+	if (Renderer::Has_Shader_Pipeline()) {
 		m_reliefTexture = GenOnlineRoadRelief::load(path.str());
+		m_railsTexture = GenOnlineRoadRelief::load(path.str(), "_RAILS");
+		if (m_railsTexture)
+			m_railsReliefTexture = GenOnlineRoadRelief::load(path.str(), "_RAILS_NRM");
+	}
 #endif
 
 	m_vertexRoad=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZDUV1,TheGlobalData->m_maxRoadVertex+4, (s_dynamic?DX8VertexBufferClass::USAGE_DYNAMIC:DX8VertexBufferClass::USAGE_DEFAULT)));
@@ -1276,6 +1287,14 @@ void W3DRoadBuffer::loadRoadsInVertexAndIndexBuffers()
 
 	Int curRoad;
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The branch of a built switch draws first so the main road covers it.
+	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
+		if (m_roads[curRoad].m_type == SWITCH_UNDER) {
+			loadRoadSegment(ib, vb, &m_roads[curRoad]);
+		}
+	}
+#endif
 	// Do road segments.
 	TCorner corner;
 	for (corner = SEGMENT; corner < NUM_JOINS; corner = (TCorner)(corner+1)) {
@@ -1285,8 +1304,21 @@ void W3DRoadBuffer::loadRoadsInVertexAndIndexBuffers()
 			}
 		}
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The top layer of built switches draws last as its own range, in the rails texture on a track.
+	const Int topLayerStart = m_curNumRoadIndices;
+	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
+		if (m_roads[curRoad].m_type == SWITCH_RAILS) {
+			loadRoadSegment(ib, vb, &m_roads[curRoad]);
+		}
+	}
+	this->m_roadTypes[m_curRoadType].setNumTopLayerIndices(m_curNumRoadIndices - topLayerStart);
+	this->m_roadTypes[m_curRoadType].setNumVertices(m_curNumRoadVertices);
+	this->m_roadTypes[m_curRoadType].setNumIndices(topLayerStart);
+#else
 	this->m_roadTypes[m_curRoadType].setNumVertices(m_curNumRoadVertices);
 	this->m_roadTypes[m_curRoadType].setNumIndices(m_curNumRoadIndices);
+#endif
 }
 
 //=============================================================================
@@ -1912,6 +1944,13 @@ void W3DRoadBuffer::insertTee(Vector2 loc, Int index1, Real scale)
 	const Real cos60 = 0.5f;
 	Real dot = fabs(Vector2::Dot_Product(upVector, decider));
 	if (dot > cos60) {
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 17/12/2026 A slanted tee is built from parts as a track switch or road merge instead of the tile.
+		// The main road is the pair heading most opposite and the branch is the third.
+		if (buildSwitch(loc, do32 ? index3 : index1, do13 ? index3 : index2, do12 ? index3 : (do13 ? index2 : index1))) {
+			return;
+		}
+#endif
 		// The arm of the tee is slanted, so do a slant tee.
 		Real angle = (PI/2); // 90 degrees.
 		Real xpdct = Vector3::Cross_Product_Z(Vector3(upVector.X,upVector.Y,0), Vector3(decider.X, decider.Y,0));
@@ -3221,7 +3260,14 @@ void W3DRoadBuffer::clearAllRoads()
 		m_roadTypes[i].setStacking(0); // Reset stacking orders
 		m_roadTypes[i].setNumVertices(0);
 		m_roadTypes[i].setNumIndices(0);
+#if defined(GENONLINE)
+		m_roadTypes[i].setNumTopLayerIndices(0);
+#endif
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Built switches refer to road slots, so they go with the roads.
+	resetSwitches();
+#endif
 }
 //=============================================================================
 // W3DRoadBuffer::setMap
@@ -3400,6 +3446,9 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 				GenOnlineRoadRelief::describe(road.relief, m_roadTypes[i].getReliefTexture());
 #endif
 				Renderer::Draw_Road(road, 0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
+#if defined(GENONLINE)
+				drawSwitchTopLayer(road, i);
+#endif
 				continue;
 			}
 			for (Int pass=0; pass < devicePasses; pass++)

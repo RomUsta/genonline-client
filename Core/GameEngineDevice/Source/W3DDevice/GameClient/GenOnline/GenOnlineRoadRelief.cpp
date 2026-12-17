@@ -20,9 +20,9 @@ static float luminance(const RGBColor &color)
 	return color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f;
 }
 
-TextureClass *GenOnlineRoadRelief::load(const char *roadTextureName)
+TextureClass *GenOnlineRoadRelief::load(const char *roadTextureName, const char *suffix)
 {
-	if (roadTextureName == nullptr || roadTextureName[0] == '\0')
+	if (roadTextureName == nullptr || roadTextureName[0] == '\0' || suffix == nullptr)
 	{
 		return nullptr;
 	}
@@ -35,7 +35,7 @@ TextureClass *GenOnlineRoadRelief::load(const char *roadTextureName)
 		*dot = '\0';
 	}
 	const size_t length = std::strlen(name);
-	std::snprintf(name + length, sizeof(name) - length, "_NRM.tga");
+	std::snprintf(name + length, sizeof(name) - length, "%s.tga", suffix);
 
 	WW3DAssetManager *assets = WW3DAssetManager::Get_Instance();
 	TextureClass *texture = (assets != nullptr) ? assets->Get_Texture(name) : nullptr;
@@ -55,7 +55,7 @@ TextureClass *GenOnlineRoadRelief::load(const char *roadTextureName)
 	return texture;
 }
 
-void GenOnlineRoadRelief::describe(RenderRoadRelief &relief, TextureClass *reliefTexture)
+void GenOnlineRoadRelief::describe(RenderRoadRelief &relief, TextureClass *reliefTexture, float vPerU)
 {
 	relief = RenderRoadRelief();
 	if (reliefTexture == nullptr || TheGlobalData == nullptr)
@@ -89,4 +89,5 @@ void GenOnlineRoadRelief::describe(RenderRoadRelief &relief, TextureClass *relie
 	relief.parallax_depth = k_reliefDepth;
 	relief.parallax_fade_start = k_parallaxFadeStart;
 	relief.parallax_fade_end = k_parallaxFadeEnd;
+	relief.v_per_u = (vPerU > 1.0f) ? vPerU : 1.0f;
 }

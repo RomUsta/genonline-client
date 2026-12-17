@@ -112,6 +112,12 @@ enum TCorner CPP_11(: Int)
 	THREE_WAY_H_FLIP,
 	ALPHA_JOIN,
 	NUM_JOINS
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Built switch pieces sit past NUM_JOINS so the retail loops leave them out.
+	// The branch draws under the main road and its top layer draws over it.
+	,SWITCH_UNDER
+	,SWITCH_RAILS
+#endif
 };
 
 class RoadSegment
@@ -167,6 +173,9 @@ protected:
 #endif
 #if defined(GENONLINE)
 	TextureClass *m_reliefTexture;
+	TextureClass *m_railsTexture;
+	TextureClass *m_railsReliefTexture;
+	Int m_numTopLayerIndices;
 #endif
 public:
 	void loadTexture(AsciiString path, Int id);
@@ -189,10 +198,19 @@ public:
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 17/12/2026 The relief map of the road texture, null when it has none.
 	TextureClass *getReliefTexture() {return m_reliefTexture;}
+	// The rails overlay of a track drawn over its built switches, null for a road.
+	TextureClass *getRailsTexture() {return m_railsTexture;}
+	TextureClass *getRailsReliefTexture() {return m_railsReliefTexture;}
+	// The top layer of built switches follows the indices getNumIndices counts.
+	Int getNumTopLayerIndices() {return m_numTopLayerIndices;}
+	void setNumTopLayerIndices(Int num) {m_numTopLayerIndices = num;}
 #endif
 }	;
 
 class WorldHeightMap;
+#if defined(GENONLINE)
+struct RenderRoadDraw;
+#endif
 //
 // W3DRoadBuffer: Draw buffer for the roads.
 //
@@ -255,6 +273,14 @@ protected:
 	void preloadRoadSegmentAt(RoadSegment *pRoad, Real uOffset);
 	void chainTextureStarts(Real *uStart);
 	void preloadSmoothSegmentsAndArcs();
+	static void arcHeights(const Vector2 *top, const Vector2 *bottom, Int pieces, Real halfWidth, Real *z);
+	// Track switches and road merges built from parts live in GenOnlineRoadSwitches.cpp.
+	Bool buildSwitch(Vector2 loc, Int ndxA, Int ndxB, Int ndxC);
+	void loadSwitch(RoadSegment *pRoad, Real uOffset, Bool topLayer);
+	Real switchLength(RoadSegment *pRoad);
+	Bool roadHasRails(Int uniqueID);
+	static void resetSwitches();
+	void drawSwitchTopLayer(RenderRoadDraw &road, Int roadType);
 #endif
 	void insertCrossTypeJoins();
 	void insertJoinAt(Int ndx);

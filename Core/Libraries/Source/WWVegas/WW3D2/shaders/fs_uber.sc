@@ -134,7 +134,7 @@ uniform vec4 u_material[29];
 // GenOnline @feature arcticdolphin 17/12/2026 Road relief inputs, zero outside road draws.
 #define u_roadRelief            u_material[26] // xyz toward the sun, w sun intensity
 #define u_roadParallax          u_material[27] // x relief height in texture widths, yz fade start and end, w ambient intensity
-#define u_roadEye               u_material[28] // xyz camera in world space, w relief on
+#define u_roadEye               u_material[28] // xyz camera in world space, w relief on with the v texels per u texel
 
 // TSS operation IDs (must match BgfxBackend.cpp encoding)
 #define TSS_DISABLE         0.0
@@ -394,7 +394,7 @@ vec2 ggcRoadParallaxUV(vec2 uv, vec3 worldPos, vec3 dpx, vec3 dpy, vec2 dux, vec
 	vec2 dirV = gradV / max(length(gradV), 1e-20);
 	vec2 dirU = vec2(-dirV.y, dirV.x);
 	dirU *= (dot(dirU, gradU) < 0.0) ? -1.0 : 1.0;
-	vec2 full = vec2(dot(dirU, view.xy), dot(dirV, view.xy)) * (u_roadParallax.x / vz) * fade;
+	vec2 full = vec2(dot(dirU, view.xy), dot(dirV, view.xy) * u_roadEye.w) * (u_roadParallax.x / vz) * fade;
 
 	// The ray enters at the top of the relief and comes down, so the relief stands up out of the road.
 	vec2 stepUV = full / float(GGC_ROAD_PARALLAX_STEPS);
@@ -454,7 +454,7 @@ float ggcRoadReliefLight(vec2 uv, vec3 dpx, vec3 dpy, vec2 dux, vec2 duy)
 
 	vec3 nt = texture2DGrad(s_roadRelief, uv, dux, duy).rgb * 2.0 - 1.0;
 	vec3 nb = normalize(vec3(nt.xy * GGC_ROAD_BUMP_GAIN, nt.z));
-	vec3 n = normalize(dirU * nb.x + dirV * nb.y + N * nb.z);
+	vec3 n = normalize(dirU * (nb.x / u_roadEye.w) + dirV * nb.y + N * nb.z);
 	vec3 L = u_roadRelief.xyz;
 	float sunI = u_roadRelief.w;
 	float ambI = u_roadParallax.w;

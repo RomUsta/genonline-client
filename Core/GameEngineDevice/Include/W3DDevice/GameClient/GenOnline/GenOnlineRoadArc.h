@@ -159,3 +159,140 @@ inline void GenOnlineRoadArcIronHeights(float *z, int count, float maxError)
 		a = c;
 	}
 }
+
+// The branch of a built switch or merge, which leaves the main road on an arc and runs straight on until it clears it.
+struct GenOnlineRoadPath
+{
+	enum { MAX_COLUMNS = GenOnlineRoadArc::MAX_PIECES + 1 };
+	int columns;
+	// The distance along the centre line from the first column to the last.
+	float length;
+	Vector2 loc[MAX_COLUMNS];
+	// The unit normal left of travel.
+	Vector2 left[MAX_COLUMNS];
+	// The distance of each column from the first.
+	float along[MAX_COLUMNS];
+};
+
+inline float GenOnlineRoadDistToSegment(const Vector2 &p, const Vector2 &a, const Vector2 &b)
+{
+	const Vector2 ab = b - a;
+	const float len2 = ab.X * ab.X + ab.Y * ab.Y;
+	float t = (len2 > 1.0e-6f) ? ((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y) / len2 : 0.0f;
+	t = (t < 0.0f) ? 0.0f : ((t > 1.0f) ? 1.0f : t);
+	return (p - (a + ab * t)).Length();
+}
+
+// Returns how far past end, heading dir, a branch centre runs before it lies clearDist from both arms of the main road.
+// The arms run from corner to armA and from corner to armB, and the result is at most maxTail.
+inline float GenOnlineRoadClearance(const Vector2 &end, const Vector2 &dir, const Vector2 &corner, const Vector2 &armA,
+	const Vector2 &armB, float clearDist, float maxTail)
+{
+	for (float d = 0.0f; d < maxTail; d += 1.0f)
+	{
+		const Vector2 q = end + dir * d;
+		if (GenOnlineRoadDistToSegment(q, corner, armA) >= clearDist && GenOnlineRoadDistToSegment(q, corner, armB) >= clearDist)
+		{
+			return d;
+		}
+	}
+	return (maxTail > 0.0f) ? maxTail : 0.0f;
+}
+
+// Rebuilds a branch from its ends, each with the unit normal left of travel there, and the radius of its arc.
+// The arc takes steps of maxStep or less and the straight after it steps of tailStep or less. Returns the columns.
+inline int GenOnlineRoadSwitchPath(GenOnlineRoadPath &path, const Vector2 &start, const Vector2 &leftStart, const Vector2 &end,
+	const Vector2 &leftEnd, float radius, float maxStep, float tailStep)
+{
+	path.columns = 0;
+	path.length = 0.0f;
+	const Vector2 dirIn(leftStart.Y, -leftStart.X);
+	const Vector2 dirOut(leftEnd.Y, -leftEnd.X);
+	float c = dirIn.X * dirOut.X + dirIn.Y * dirOut.Y;
+	c = (c > 1.0f) ? 1.0f : ((c < -1.0f) ? -1.0f : c);
+	const float turn = std::acos(c);
+	int k = 1;
+	path.loc[0] = start;
+	path.left[0] = leftStart;
+	path.along[0] = 0.0f;
+	if (turn >= 0.0087f && radius > 0.0f)
+	{
+		const float side = (dirIn.X * dirOut.Y - dirIn.Y * dirOut.X >= 0.0f) ? 1.0f : -1.0f;
+		const int pieces = GenOnlineRoadArcSteps(turn, maxStep);
+		if (pieces + 1 >= GenOnlineRoadPath::MAX_COLUMNS)
+		{
+			return 0;
+		}
+		GenOnlineRoadArc arc;
+		GenOnlineRoadArcPoints(arc, start + leftStart * (side * radius), side, std::atan2(dirIn.Y, dirIn.X), turn, radius, pieces);
+		for (k = 1; k <= pieces; ++k)
+		{
+			path.loc[k] = arc.loc[k];
+			path.left[k] = arc.left[k];
+			path.along[k] = radius * turn * (float)k / (float)pieces;
+		}
+		path.left[pieces] = leftEnd;
+		k = pieces + 1;
+	}
+	const Vector2 arcEnd = path.loc[k - 1];
+	const float tail = (end.X - arcEnd.X) * dirOut.X + (end.Y - arcEnd.Y) * dirOut.Y;
+	if (tail > 0.01f)
+	{
+		int steps = (int)std::ceil(tail / tailStep - 0.001f);
+		steps = (steps < 1) ? 1 : steps;
+		if (k + steps > GenOnlineRoadPath::MAX_COLUMNS)
+		{
+			steps = GenOnlineRoadPath::MAX_COLUMNS - k;
+		}
+		const float along0 = path.along[k - 1];
+		for (int s = 1; s <= steps; ++s, ++k)
+		{
+			path.loc[k] = arcEnd + dirOut * (tail * (float)s / (float)steps);
+			path.left[k] = leftEnd;
+			path.along[k] = along0 + tail * (float)s / (float)steps;
+		}
+	}
+	// The last column is set exactly because the straight of the branch starts on it.
+	path.loc[k - 1] = end;
+	path.columns = k;
+	path.length = path.along[k - 1];
+	return (k >= 2) ? k : 0;
+}
+
+// Returns the offset of p from the centre line of the main road toward the branch.
+// The main road has two arms from corner with normals toward the branch, nFrom on the arm the branch leaves and nTo on the
+// arm that runs dirTo away from the corner.
+inline float GenOnlineRoadOffMain(const Vector2 &p, const Vector2 &corner, const Vector2 &nFrom, const Vector2 &dirTo,
+	const Vector2 &nTo)
+{
+	const Vector2 r = p - corner;
+	return (r.X * dirTo.X + r.Y * dirTo.Y >= 0.0f) ? r.X * nTo.X + r.Y * nTo.Y : r.X * nFrom.X + r.Y * nFrom.Y;
+}
+
+// Finds where one edge of the branch first reaches offset from the main road, the outer edge or else the inner one.
+// Returns the column that reaches it with the spot in point, or zero with point at the end of that edge.
+inline int GenOnlineRoadEdgeCrossing(const GenOnlineRoadPath &path, float halfWidth, const Vector2 &corner, const Vector2 &nFrom,
+	const Vector2 &dirTo, const Vector2 &nTo, bool outer, float offset, Vector2 &point)
+{
+	float prev = 0.0f;
+	Vector2 prevEdge(0.0f, 0.0f);
+	for (int k = 0; k < path.columns; ++k)
+	{
+		const Vector2 e1 = path.loc[k] + path.left[k] * halfWidth;
+		const Vector2 e2 = path.loc[k] - path.left[k] * halfWidth;
+		const float d1 = GenOnlineRoadOffMain(e1, corner, nFrom, dirTo, nTo);
+		const float d2 = GenOnlineRoadOffMain(e2, corner, nFrom, dirTo, nTo);
+		const bool first = outer ? (d1 >= d2) : (d1 < d2);
+		const float d = first ? d1 : d2;
+		const Vector2 edge = first ? e1 : e2;
+		if (k > 0 && d >= offset && prev < offset)
+		{
+			point = prevEdge + (edge - prevEdge) * ((offset - prev) / (d - prev));
+			return k;
+		}
+		prev = d;
+		prevEdge = edge;
+	}
+	point = prevEdge;
+	return 0;
+}
