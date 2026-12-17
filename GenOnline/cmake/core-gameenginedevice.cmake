@@ -9,7 +9,9 @@ list(REMOVE_ITEM GAMEENGINEDEVICE_SRC
 )
 
 target_sources(corei_gameenginedevice_private INTERFACE
+    Include/W3DDevice/GameClient/GenOnline/GenOnlineRoadArc.h
     Include/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.h
+    Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadBends.cpp
     Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.cpp
 )
 

@@ -247,6 +247,15 @@ protected:
 	Int findCrossTypeJoinVector(Vector2 loc, Vector2 *joinVector, Int uniqueID);
 	void flipTheRoad(RoadSegment *pRoad) {std::swap(pRoad->m_pt1, pRoad->m_pt2);}; ///< Flips the loc1 and loc2 info.
 	void insertCurveSegmentAt(Int ndx1, Int ndx2);
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Smooth road bends ported from Ronin's D3D9 renderer live in GenOnlineRoadBends.cpp.
+	static Bool smoothBends();
+	void insertArcAt(Int ndx1, Int ndx2);
+	void loadArc(RoadSegment *pRoad, Real uOffset);
+	void preloadRoadSegmentAt(RoadSegment *pRoad, Real uOffset);
+	void chainTextureStarts(Real *uStart);
+	void preloadSmoothSegmentsAndArcs();
+#endif
 	void insertCrossTypeJoins();
 	void insertJoinAt(Int ndx);
 	void miter(Int ndx1, Int ndx2);

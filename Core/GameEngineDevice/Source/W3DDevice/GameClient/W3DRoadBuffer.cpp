@@ -1197,15 +1197,23 @@ void W3DRoadBuffer::preloadRoadsInVertexAndIndexBuffers()
 
 	Int curRoad;
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Smooth bends load the straights and arcs with the texture chained along each road.
+	const Bool smoothBendsOn = smoothBends();
+	if (smoothBendsOn)
+		preloadSmoothSegmentsAndArcs();
+#else
+	const Bool smoothBendsOn = false;
+#endif
 	// Do road segments.
 	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
-		if (m_roads[curRoad].m_type == SEGMENT) {
+		if (m_roads[curRoad].m_type == SEGMENT && !smoothBendsOn) {
 			preloadRoadSegment(&m_roads[curRoad]);
 		}
 	}
 	// Do curves.
 	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
-		if (m_roads[curRoad].m_type == CURVE) {
+		if (m_roads[curRoad].m_type == CURVE && !smoothBendsOn) {
 			loadCurve(&m_roads[curRoad], m_roads[curRoad].m_pt1.loc, m_roads[curRoad].m_pt2.loc, m_roads[curRoad].m_scale);
 		}
 	}
@@ -2910,6 +2918,13 @@ void W3DRoadBuffer::insertCurveSegmentAt(Int ndx1, Int ndx2)
 	if (m_roads[ndx1].m_uniqueID != m_roads[ndx2].m_uniqueID) {
 		return;
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Smooth bends lay one arc instead of the 30 degree curve tiles or a sharp small bend.
+	if (smoothBends()) {
+		insertArcAt(ndx1, ndx2);
+		return;
+	}
+#endif
 	Real curSin = Vector3::Dot_Product(line1.Get_Dir(), line2.Get_Dir());
 	Real xpdct = Vector3::Cross_Product_Z(line1.Get_Dir(), line2.Get_Dir());
 	Bool turnRight;
