@@ -8,7 +8,9 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/Renderer.h"
+#if defined(GGC_RENDER_BACKEND_BGFX)
 #include "WWLib/GgcRuntimeFlags.h"
+#endif
 #include "WWMath/wwmath.h"
 
 static const Real k_arcStep = PI / 36.0f;
@@ -19,7 +21,12 @@ static const Real k_angledMitreDegrees = 27.0f;
 
 Bool W3DRoadBuffer::smoothBends()
 {
+#if defined(GGC_RENDER_BACKEND_BGFX)
 	return Renderer::Has_Shader_Pipeline() && !GgcFlags::Enabled(GgcFlag_NoSmoothRoadBends);
+#else
+	// Only the bgfx build has the shader pipeline and the runtime flags.
+	return false;
+#endif
 }
 
 void W3DRoadBuffer::insertArcAt(Int ndx1, Int ndx2)
