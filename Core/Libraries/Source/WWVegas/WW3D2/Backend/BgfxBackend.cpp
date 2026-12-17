@@ -322,6 +322,9 @@ enum MaterialUniformSlot
     MU_ZBias,
     MU_LightMapParams,
     MU_TextureFactor,
+    MU_RoadRelief,
+    MU_RoadParallax,
+    MU_RoadEye,
     MU_COUNT
 };
 BgfxDraw       g_draw;
@@ -4897,6 +4900,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_uniforms.uZBias = bgfx::createUniform("u_zBias", bgfx::UniformType::Vec4);
     g_uniforms.sCloudMap     = bgfx::createUniform("s_cloudMap",     bgfx::UniformType::Sampler);
     g_uniforms.sLightMap     = bgfx::createUniform("s_lightMap",     bgfx::UniformType::Sampler);
+    g_uniforms.sRoadRelief   = bgfx::createUniform("s_roadRelief",   bgfx::UniformType::Sampler);
 
     // Default 1x1 white texture. Used as fallback for missing textures.
     // Multiplying by white is the identity operation.
@@ -5261,6 +5265,7 @@ void BgfxBackend::Shutdown()
         DestroyBgfxHandle(g_uniforms.uZBias);
         DestroyBgfxHandle(g_uniforms.sCloudMap);
         DestroyBgfxHandle(g_uniforms.sLightMap);
+        DestroyBgfxHandle(g_uniforms.sRoadRelief);
         DestroyBgfxHandle(g_device.shadowVolumeProgram);
         DestroyBgfxHandle(g_device.shadowApplyProgram);
         DestroySceneFramebuffer();
@@ -10637,6 +10642,9 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
         std::memcpy(m[MU_LegacyPixelShaderMode], g_draw.legacyPixelShaderMode, sizeof(float) * 4);
         std::memcpy(m[MU_ZBias],              g_draw.zBias,              sizeof(float) * 4);
         std::memcpy(m[MU_LightMapParams],     g_draw.lightMapParams,     sizeof(float) * 4);
+        std::memcpy(m[MU_RoadRelief],         g_draw.roadRelief,         sizeof(float) * 4);
+        std::memcpy(m[MU_RoadParallax],       g_draw.roadParallax,       sizeof(float) * 4);
+        std::memcpy(m[MU_RoadEye],            g_draw.roadEye,            sizeof(float) * 4);
         // TheSuperHackers @performance bobtista 11/07/2026 Consecutive draws in
         // one view frequently share the whole packed block (rigid category
         // meshes, grouped sorted runs) — elide the re-upload when unchanged.
@@ -10694,6 +10702,18 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
         if (bgfx::isValid(lm))
         {
             bgfx::setTexture(11, g_uniforms.sLightMap, lm, BGFX_SAMPLER_NONE);
+            g_stats.textureBinds++;
+        }
+    }
+    // GenOnline @feature arcticdolphin 17/12/2026 Metal validation requires every declared sampler to be bound, so other draws get the white texture.
+    if (bgfx::isValid(g_uniforms.sRoadRelief))
+    {
+        bgfx::TextureHandle relief = bgfx::isValid(g_draw.roadReliefTex)
+            ? g_draw.roadReliefTex
+            : g_device.defaultWhiteTexture;
+        if (bgfx::isValid(relief))
+        {
+            bgfx::setTexture(12, g_uniforms.sRoadRelief, relief, BGFX_SAMPLER_NONE);
             g_stats.textureBinds++;
         }
     }
@@ -12522,13 +12542,48 @@ void BgfxBackend::Draw_Road(const RenderBackendRoadDraw & road, unsigned short s
     Set_Texture_Color_Operation(1, RB_TEXOP_DISABLE);
     Set_Texture_Alpha_Operation(1, RB_TEXOP_DISABLE);
 
+    Set_Road_Relief(road.relief);
     Draw_Triangles(start_index, polygon_count, min_vertex_index, vertex_count);
+    Set_Road_Relief(RenderBackendRoadRelief());
 
     ShaderClass::Invalidate();
     Clear_Texture_Projection(0);
     Clear_Texture_Projection(1);
 
     Restore_Ground_Maps(saved);
+}
+
+// GenOnline @feature arcticdolphin 17/12/2026 The road buffer is in world space, so fs_uber takes the camera in world space from the view matrix.
+void BgfxBackend::Set_Road_Relief(const RenderBackendRoadRelief & relief)
+{
+    bgfx::TextureHandle texture = BGFX_INVALID_HANDLE;
+    if (relief.texture != nullptr && !GgcFlags::Enabled(GgcFlag_NoRoadRelief))
+    {
+        texture = EnsureBgfxTexture(relief.texture);
+    }
+    if (!bgfx::isValid(texture))
+    {
+        g_draw.roadReliefTex = BGFX_INVALID_HANDLE;
+        std::memset(g_draw.roadRelief, 0, sizeof(g_draw.roadRelief));
+        std::memset(g_draw.roadParallax, 0, sizeof(g_draw.roadParallax));
+        std::memset(g_draw.roadEye, 0, sizeof(g_draw.roadEye));
+        return;
+    }
+
+    const float * v = g_frame.view;
+    g_draw.roadReliefTex = texture;
+    g_draw.roadRelief[0] = relief.sun_direction[0];
+    g_draw.roadRelief[1] = relief.sun_direction[1];
+    g_draw.roadRelief[2] = relief.sun_direction[2];
+    g_draw.roadRelief[3] = relief.sun_intensity;
+    g_draw.roadParallax[0] = relief.parallax_depth;
+    g_draw.roadParallax[1] = relief.parallax_fade_start;
+    g_draw.roadParallax[2] = relief.parallax_fade_end;
+    g_draw.roadParallax[3] = relief.ambient_intensity;
+    g_draw.roadEye[0] = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14]);
+    g_draw.roadEye[1] = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14]);
+    g_draw.roadEye[2] = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14]);
+    g_draw.roadEye[3] = 1.0f;
 }
 
 void BgfxBackend::Begin_Projected_Overlay(const RenderBackendShroud & shroud)

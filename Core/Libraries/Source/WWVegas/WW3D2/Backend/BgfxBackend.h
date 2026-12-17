@@ -321,6 +321,7 @@ public:
     static void Set_Object_Shroud_Alpha_Mask_Texture(TextureBaseClass * texture);
     static void Draw_Road(const RenderBackendRoadDraw & road, unsigned short start_index, unsigned short polygon_count,
                            unsigned short min_vertex_index, unsigned short vertex_count);
+    static void Set_Road_Relief(const RenderBackendRoadRelief & relief);
     static void Draw_Terrain(const RenderBackendTerrainDraw & terrain, VertexBufferClass * const * vertex_buffers,
                               unsigned int vertex_buffer_count, unsigned short polygon_count, unsigned short vertex_count);
     static void Begin_Projected_Overlay(const RenderBackendShroud & shroud);

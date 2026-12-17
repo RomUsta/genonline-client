@@ -99,6 +99,7 @@ enum GgcFlagType
 	X(GgcFlag_NoCoplanarBiasGate, "GGC_NO_COPLANAR_BIAS_GATE", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "restore the unconditional coplanar-pair scan on every dynamic vertex write") \
 	X(GgcFlag_NoCloudShadows, "GGC_NO_CLOUD_SHADOWS", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "force the cloud-shadow scrolling texture off") \
 	X(GgcFlag_NoLightMap, "GGC_NO_LIGHTMAP", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "force the static terrain noise/lightmap layer off") \
+	X(GgcFlag_NoRoadRelief, "GGC_NO_ROAD_RELIEF", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "draw roads flat without their relief maps") \
 	X(GgcFlag_NoPropShadows, "GGC_NO_PROP_SHADOWS", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "stop marking opaque world objects as sun-shadow receivers") \
 	X(GgcFlag_NoRotorShadow, "GGC_NO_ROTOR_SHADOW", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "disable the rotor-blur alpha-tested disc shadow caster") \
 	X(GgcFlag_NoCasterOnlySubmit, "GGC_NO_CASTER_ONLY_SUBMIT", NULL, GgcTier_KillSwitch, GgcFlagType_Presence, 0, 0.0f, "draw off-camera sun-shadow casters in the color view again") \

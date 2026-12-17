@@ -61,6 +61,9 @@
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#if defined(GENONLINE)
+#include "W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.h"
+#endif
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
@@ -139,6 +142,9 @@ m_vertexRoad(nullptr),
 m_indexRoad(nullptr),
 m_stackingOrder(0),
 m_uniqueID(-1)
+#if defined(GENONLINE)
+,m_reliefTexture(nullptr)
+#endif
 {
 }
 
@@ -152,6 +158,9 @@ RoadType::~RoadType()
 	REF_PTR_RELEASE(m_roadTexture);
 	REF_PTR_RELEASE(m_vertexRoad);
 	REF_PTR_RELEASE(m_indexRoad);
+#if defined(GENONLINE)
+	REF_PTR_RELEASE(m_reliefTexture);
+#endif
 }
 
 //=============================================================================
@@ -189,6 +198,13 @@ void RoadType::loadTexture(AsciiString path, Int ID)
 
 	m_roadTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_roadTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
+
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 Only the shader pipeline draws relief maps, so the fixed function path does not load them.
+	REF_PTR_RELEASE(m_reliefTexture);
+	if (Renderer::Has_Shader_Pipeline())
+		m_reliefTexture = GenOnlineRoadRelief::load(path.str());
+#endif
 
 	m_vertexRoad=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZDUV1,TheGlobalData->m_maxRoadVertex+4, (s_dynamic?DX8VertexBufferClass::USAGE_DYNAMIC:DX8VertexBufferClass::USAGE_DEFAULT)));
 	m_indexRoad=NEW_REF(DX8IndexBufferClass,(TheGlobalData->m_maxRoadIndex+4, (s_dynamic?DX8IndexBufferClass::USAGE_DYNAMIC:DX8IndexBufferClass::USAGE_DEFAULT)));
@@ -3364,6 +3380,10 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 			{
 				// GenOnline @bugfix bobtista 07/12/2026 The road texture is bound by the skipped shader manager pass, so the shader pipeline binds it here.
 				Renderer::Set_Texture(0, W3DShaderManager::getShaderTexture(0));
+#if defined(GENONLINE)
+				// GenOnline @feature arcticdolphin 17/12/2026 Roads draw the relief map of their texture on the shader pipeline.
+				GenOnlineRoadRelief::describe(road.relief, m_roadTypes[i].getReliefTexture());
+#endif
 				Renderer::Draw_Road(road, 0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
 				continue;
 			}

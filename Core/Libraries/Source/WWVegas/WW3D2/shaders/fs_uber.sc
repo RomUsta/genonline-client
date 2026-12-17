@@ -104,7 +104,7 @@ uniform vec4 u_softParticleParams; // .x enable, .y fade scale, zw inverse scene
 
 // TheSuperHackers @performance bobtista 15/06/2026 Packed per-draw material uniforms.
 // Index order MUST match MaterialUniformSlot in BgfxBackend.cpp.
-uniform vec4 u_material[26];
+uniform vec4 u_material[29];
 #define u_matDiffuse            u_material[0]
 #define u_matAmbient            u_material[1]
 #define u_matEmissive           u_material[2]
@@ -131,6 +131,10 @@ uniform vec4 u_material[26];
 #define u_zBias                 u_material[23]
 #define u_lightMapParams        u_material[24]
 #define u_textureFactor         u_material[25]
+// GenOnline @feature arcticdolphin 17/12/2026 Road relief inputs, zero outside road draws.
+#define u_roadRelief            u_material[26] // xyz toward the sun, w sun intensity
+#define u_roadParallax          u_material[27] // x relief height in texture widths, yz fade start and end, w ambient intensity
+#define u_roadEye               u_material[28] // xyz camera in world space, w relief on
 
 // TSS operation IDs (must match BgfxBackend.cpp encoding)
 #define TSS_DISABLE         0.0
@@ -360,6 +364,101 @@ vec3 sampleCloudShadow(vec2 cloudUV)
 {
 	// GenOnline @bugfix bobtista 14/12/2026 D3D9 multiplies the terrain by the full cloud texture.
 	return texture2D(s_cloudMap, cloudUV).rgb;
+}
+
+// GenOnline @feature arcticdolphin 17/12/2026 Road relief maps after Ronin's D3D9 road shader.
+// The map is the road texture's _NRM sidecar with the normal in rgb and the height in alpha.
+SAMPLER2D(s_roadRelief, 12);
+
+#define GGC_ROAD_BUMP_GAIN 3.5
+#define GGC_ROAD_PARALLAX_STEPS 16
+#define GGC_ROAD_PARALLAX_REFINE 4
+
+vec2 ggcRoadParallaxUV(vec2 uv, vec3 worldPos, vec3 dpx, vec3 dpy, vec2 dux, vec2 duy)
+{
+	vec3 view = worldPos - u_roadEye.xyz;
+	float dist = length(view);
+	view /= max(dist, 1e-4);
+	float vz = -view.z;
+	float fade = clamp((u_roadParallax.z - dist) / max(u_roadParallax.z - u_roadParallax.y, 1.0), 0.0, 1.0);
+	if (u_roadParallax.x <= 0.0 || fade <= 0.001 || vz <= 0.1)
+	{
+		return uv;
+	}
+
+	// The road buffer lays uv out by world x and y, so the plan gradients hold across a whole piece.
+	float det = dpx.x * dpy.y - dpx.y * dpy.x;
+	det = (det < 0.0) ? min(det, -1e-12) : max(det, 1e-12);
+	vec2 gradU = vec2(dpy.y * dux.x - dpx.y * duy.x, dpx.x * duy.x - dpy.x * dux.x) / det;
+	vec2 gradV = vec2(dpy.y * dux.y - dpx.y * duy.y, dpx.x * duy.y - dpy.x * dux.y) / det;
+	vec2 dirV = gradV / max(length(gradV), 1e-20);
+	vec2 dirU = vec2(-dirV.y, dirV.x);
+	dirU *= (dot(dirU, gradU) < 0.0) ? -1.0 : 1.0;
+	vec2 full = vec2(dot(dirU, view.xy), dot(dirV, view.xy)) * (u_roadParallax.x / vz) * fade;
+
+	// The ray enters at the top of the relief and comes down, so the relief stands up out of the road.
+	vec2 stepUV = full / float(GGC_ROAD_PARALLAX_STEPS);
+	float stepRay = 1.0 / float(GGC_ROAD_PARALLAX_STEPS);
+	vec2 prevUV = uv - full;
+	vec2 currUV = prevUV;
+	float prevRay = 1.0;
+	float currRay = 1.0;
+	for (int i = 0; i < GGC_ROAD_PARALLAX_STEPS; ++i)
+	{
+		if (texture2DGrad(s_roadRelief, currUV, dux, duy).a >= currRay)
+		{
+			break;
+		}
+		prevUV = currUV;
+		prevRay = currRay;
+		currUV += stepUV;
+		currRay -= stepRay;
+	}
+	for (int j = 0; j < GGC_ROAD_PARALLAX_REFINE; ++j)
+	{
+		vec2 midUV = 0.5 * (prevUV + currUV);
+		float midRay = 0.5 * (prevRay + currRay);
+		if (texture2DGrad(s_roadRelief, midUV, dux, duy).a < midRay)
+		{
+			prevUV = midUV;
+			prevRay = midRay;
+		}
+		else
+		{
+			currUV = midUV;
+			currRay = midRay;
+		}
+	}
+	return currUV;
+}
+
+// Returns the ratio of the bumped sun light to the flat road's, so the baked vertex light stays the base.
+float ggcRoadReliefLight(vec2 uv, vec3 dpx, vec3 dpy, vec2 dux, vec2 duy)
+{
+	vec3 faceNormal = cross(dpx, dpy);
+	float faceLength = length(faceNormal);
+	if (faceLength < 1e-12)
+	{
+		return 1.0;
+	}
+	vec3 N = faceNormal / faceLength;
+	vec3 perpY = cross(dpy, N);
+	vec3 perpX = cross(N, dpx);
+	vec3 T = perpY * dux.x + perpX * duy.x;
+	vec3 B = perpY * dux.y + perpX * duy.y;
+	// Directions only, because a bend stretches u unevenly while v spans the width evenly.
+	vec3 dirV = B / max(length(B), 1e-20);
+	vec3 dirU = normalize(cross(N, dirV));
+	dirU *= (dot(dirU, T) < 0.0) ? -1.0 : 1.0;
+	N *= (N.z < 0.0) ? -1.0 : 1.0;
+
+	vec3 nt = texture2DGrad(s_roadRelief, uv, dux, duy).rgb * 2.0 - 1.0;
+	vec3 nb = normalize(vec3(nt.xy * GGC_ROAD_BUMP_GAIN, nt.z));
+	vec3 n = normalize(dirU * nb.x + dirV * nb.y + N * nb.z);
+	vec3 L = u_roadRelief.xyz;
+	float sunI = u_roadRelief.w;
+	float ambI = u_roadParallax.w;
+	return (ambI + sunI * clamp(dot(n, L), 0.0, 1.0)) / max(ambI + sunI * clamp(dot(N, L), 0.0, 1.0), 0.05);
 }
 
 // World-space normal offset for the shadow receive point, pushing the sample off the surface
@@ -861,6 +960,18 @@ void main()
 
 		gl_FragColor = result;
 		return;
+	}
+
+	// GenOnline @feature arcticdolphin 17/12/2026 Roads with a relief map shift their texture lookup and scale their light.
+	float roadLight = 1.0;
+	if (u_roadEye.w > 0.5)
+	{
+		vec3 dpx = dFdx(v_worldPos);
+		vec3 dpy = dFdy(v_worldPos);
+		vec2 dux = dFdx(stage0UV);
+		vec2 duy = dFdy(stage0UV);
+		stage0UV = ggcRoadParallaxUV(stage0UV, v_worldPos, dpx, dpy, dux, duy);
+		roadLight = ggcRoadReliefLight(stage0UV, dpx, dpy, dux, duy);
 	}
 
 	vec4 tex0 = GGC_SAMPLE_STAGE0_ANISO(stage0UV);
@@ -1368,6 +1479,11 @@ void main()
 	// of the cloud state, matching the terrain branch and DX8's road shader where NOISE1
 	// (cloud) and NOISE2 (lightmap) are separate stages. Nesting it under the cloud gate
 	// left roads without the noise layer on lightmapped maps with clouds disabled.
+	// GenOnline @feature arcticdolphin 17/12/2026 The relief light scales the road before the ground maps, as the D3D9 road shader does.
+	if (u_roadEye.w > 0.5)
+	{
+		current.rgb = clamp(current.rgb * roadLight, 0.0, 1.0);
+	}
 	if (u_lightMapParams.w > 0.5)
 	{
 		current.rgb *= texture2D(s_lightMap, v_worldPos.xy * u_lightMapParams.x).rgb;

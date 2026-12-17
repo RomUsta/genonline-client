@@ -233,6 +233,7 @@ struct BgfxUniforms
     bgfx::UniformHandle sTex3      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sCloudMap  = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sLightMap  = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle sRoadRelief = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sSceneDepth = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle sTexArray  = BGFX_INVALID_HANDLE; // texture2DArray for merged sorted runs (fs_uber_array stage 4)
     bgfx::UniformHandle sFrameConst = BGFX_INVALID_HANDLE; // frame-constant data texture sampler (fs_uber_frameconst stage 9)
@@ -439,6 +440,11 @@ struct BgfxDraw
     float lightMapParams[4]   = { 0.0f, 0.0f, 0.0f, 0.0f };
     bgfx::TextureHandle cloudTex = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle lightMapTex = BGFX_INVALID_HANDLE;
+    // GenOnline @feature arcticdolphin 17/12/2026 Road relief inputs stay zero outside Draw_Road so other draws skip the relief branch.
+    float roadRelief[4]   = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float roadParallax[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float roadEye[4]      = { 0.0f, 0.0f, 0.0f, 0.0f };
+    bgfx::TextureHandle roadReliefTex = BGFX_INVALID_HANDLE;
     float lightDirs[4][4] = {
         { 0.35f, 0.55f, 0.75f, 1.0f },
         { 0.0f,  0.0f,  0.0f,  0.0f },

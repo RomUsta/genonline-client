@@ -330,10 +330,23 @@ struct RenderBackendGroundMaps
     RenderBackendWorldProjection light_map_projection;
 };
 
+// GenOnline @feature arcticdolphin 17/12/2026 A null texture draws the road flat.
+struct RenderBackendRoadRelief
+{
+    TextureClass * texture = nullptr;
+    float sun_direction[3] = { 0.0f, 0.0f, 1.0f };
+    float sun_intensity = 0.0f;
+    float ambient_intensity = 1.0f;
+    float parallax_depth = 0.0f;
+    float parallax_fade_start = 0.0f;
+    float parallax_fade_end = 0.0f;
+};
+
 struct RenderBackendRoadDraw
 {
     RenderBackendGroundMaps maps;
     bool trilinear_filtering;
+    RenderBackendRoadRelief relief;
 };
 
 // The shroud darkening ground and objects. A null texture means no shroud.

@@ -8,6 +8,11 @@ list(REMOVE_ITEM GAMEENGINEDEVICE_SRC
     Source/VideoDevice/Bink/BinkVideoPlayer.cpp
 )
 
+target_sources(corei_gameenginedevice_private INTERFACE
+    Include/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.h
+    Source/W3DDevice/GameClient/GenOnline/GenOnlineRoadRelief.cpp
+)
+
 if(RTS_NEEDS_LEGACY_MEDIA)
     target_sources(corei_gameenginedevice_private INTERFACE
         Include/MilesAudioDevice/MilesAudioManager.h

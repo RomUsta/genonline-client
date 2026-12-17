@@ -165,6 +165,9 @@ protected:
 #ifdef LOAD_TEST_ASSETS
 	AsciiString		m_texturePath;
 #endif
+#if defined(GENONLINE)
+	TextureClass *m_reliefTexture;
+#endif
 public:
 	void loadTexture(AsciiString path, Int id);
 	void applyTexture();
@@ -182,6 +185,10 @@ public:
 	Bool isAutoLoaded() {return m_isAutoLoaded;};
 	AsciiString getPath() {return(m_texturePath);};
 	void loadTestTexture();
+#endif
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The relief map of the road texture, null when it has none.
+	TextureClass *getReliefTexture() {return m_reliefTexture;}
 #endif
 }	;
 

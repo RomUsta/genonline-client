@@ -321,10 +321,23 @@ struct RenderGroundMaps
     RenderWorldProjection light_map_projection;
 };
 
+// GenOnline @feature arcticdolphin 17/12/2026 A road texture's relief map lights and raises the road on the shader pipeline.
+struct RenderRoadRelief
+{
+    TextureClass * texture = nullptr;
+    float sun_direction[3] = { 0.0f, 0.0f, 1.0f };
+    float sun_intensity = 0.0f;
+    float ambient_intensity = 1.0f;
+    float parallax_depth = 0.0f;
+    float parallax_fade_start = 0.0f;
+    float parallax_fade_end = 0.0f;
+};
+
 struct RenderRoadDraw
 {
     RenderGroundMaps maps;
     bool trilinear_filtering;
+    RenderRoadRelief relief;
 };
 
 enum RenderTerrainFiltering

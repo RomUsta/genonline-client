@@ -1661,6 +1661,16 @@ void Renderer::Draw_Road(const RenderRoadDraw & road, unsigned int start_index, 
     RenderBackendRoadDraw bgfx_road;
     bgfx_road.maps = To_Bgfx_Ground_Maps(road.maps);
     bgfx_road.trilinear_filtering = road.trilinear_filtering;
+    bgfx_road.relief.texture = road.relief.texture;
+    for (int i = 0; i < 3; ++i)
+    {
+        bgfx_road.relief.sun_direction[i] = road.relief.sun_direction[i];
+    }
+    bgfx_road.relief.sun_intensity = road.relief.sun_intensity;
+    bgfx_road.relief.ambient_intensity = road.relief.ambient_intensity;
+    bgfx_road.relief.parallax_depth = road.relief.parallax_depth;
+    bgfx_road.relief.parallax_fade_start = road.relief.parallax_fade_start;
+    bgfx_road.relief.parallax_fade_end = road.relief.parallax_fade_end;
     BgfxBackend::Draw_Road(bgfx_road, static_cast<unsigned short>(start_index), static_cast<unsigned short>(polygon_count),
                            static_cast<unsigned short>(min_vertex_index), static_cast<unsigned short>(vertex_count));
 }
