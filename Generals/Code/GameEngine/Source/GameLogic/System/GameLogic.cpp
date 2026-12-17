@@ -1138,6 +1138,40 @@ void GameLogic::setGameMode( GameMode mode )
 	updateDisplayBusyState();
 }
 
+#if defined(GENONLINE)
+// ------------------------------------------------------------------------------------------------
+// GenOnline @performance arcticdolphin 17/12/2026 The first object of a type loads its models in the middle of a logic frame, so the buildable things of the sides in play load during the loading screen instead.
+// ------------------------------------------------------------------------------------------------
+static void genOnlinePreloadBuildableAssets()
+{
+	std::vector<AsciiString> sides;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Player *player = ThePlayerList->getNthPlayer(i);
+		if (player == nullptr || player->getSide().isEmpty())
+			continue;
+		if (std::find(sides.begin(), sides.end(), player->getSide()) == sides.end())
+			sides.push_back(player->getSide());
+	}
+
+	for (const ThingTemplate *thingTemplate = TheThingFactory->firstTemplate(); thingTemplate; thingTemplate = thingTemplate->friend_getNextTemplate())
+	{
+		if (thingTemplate->getBuildable() == BSTATUS_NO || thingTemplate->friend_getBuildCost() <= 0)
+			continue;
+		if (std::find(sides.begin(), sides.end(), thingTemplate->getDefaultOwningSide()) == sides.end())
+			continue;
+
+		// Bone positions of the first drawable of a type are cached for the logic either way, and they depend only on the template.
+		Drawable *draw = TheThingFactory->newDrawable(thingTemplate);
+		if (draw)
+		{
+			draw->preloadAssets(TheGlobalData->m_timeOfDay);
+			TheGameClient->destroyDrawable(draw);
+		}
+	}
+}
+#endif
+
 // ------------------------------------------------------------------------------------------------
 /** Entry point for starting a new game, the engine is already in clean state at this
 	* point and ready to load up with all the data */
@@ -1993,6 +2027,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			TheGameClient->preloadAssets( TheGlobalData->m_timeOfDay );
 		}
 	}
+#if defined(GENONLINE)
+	else if (!TheGlobalData->m_headless)
+	{
+		genOnlinePreloadBuildableAssets();
+	}
+#endif
 
 	//put this here somewhat randomly.
 	TheControlBar->hideCommunicator( FALSE );
