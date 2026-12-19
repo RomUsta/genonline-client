@@ -1,0 +1,131 @@
+name: Publish Web Preview
+
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read, required for all calls.
+#   pull-requests: write, required to link the preview on a pull request.
+
+on:
+  workflow_call:
+    inputs:
+      prefixes:
+        required: true
+        type: string
+        description: "Folders of the preview site to upload to, separated by spaces (pr/123, v2026.12.4 latest)"
+      pull-request:
+        required: false
+        type: number
+        default: 0
+        description: "Pull request that gets the preview link, 0 for none"
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PREVIEW_URL: ${{ vars.WEB_PREVIEW_URL }}
+      PREFIXES: ${{ inputs.prefixes }}
+      PR_NUMBER: ${{ inputs.pull-request }}
+
+    steps:
+      # The previews need a Cloudflare account, so a repository without one skips them instead of failing CI.
+      - name: Check Preview Settings
+        id: settings
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::notice::Web previews are off: set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets, see GenOnline/docs/web-previews.md."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout Preview Files
+        if: ${{ steps.settings.outputs.enabled == 'true' }}
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          sparse-checkout: GenOnline/web/preview
+
+      - name: Download GeneralsMD web Artifact
+        if: ${{ steps.settings.outputs.enabled == 'true' }}
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: GeneralsMD-web
+          path: ${{ runner.temp }}/web
+
+      # Each run deploys the Worker, so a change to it reaches the site with the next preview.
+      - name: Deploy Preview Worker
+        if: ${{ steps.settings.outputs.enabled == 'true' }}
+        id: deploy
+        working-directory: GenOnline/web/preview
+        run: |
+          npx --yes wrangler@4.176.0 deploy | tee "$RUNNER_TEMP/deploy.log"
+          if [[ -z "$PREVIEW_URL" ]]; then
+            PREVIEW_URL=$(grep -o 'https://[^ ]*\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1)
+          fi
+          echo "url=${PREVIEW_URL%/}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Preview Files
+        if: ${{ steps.settings.outputs.enabled == 'true' }}
+        run: |
+          read -ra prefixes <<< "$PREFIXES"
+          GenOnline/web/preview/publish.sh "$RUNNER_TEMP/web" "${prefixes[@]}"
+          {
+            echo "### Web preview"
+            for prefix in "${prefixes[@]}"; do
+              echo "- ${{ steps.deploy.outputs.url }}/$prefix/"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Pull request artifacts are in public preview, so the comment below carries the link when publishing one fails.
+      - name: Publish Pull Request Artifact
+        if: ${{ steps.settings.outputs.enabled == 'true' && inputs.pull-request != 0 }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          URL: ${{ steps.deploy.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh extension install github/gh-pr-artifact
+          prefix=${PREFIXES%% *}
+          cat > "$RUNNER_TEMP/web-preview.html" <<HTML
+          <!DOCTYPE html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>Web preview</title></head>
+          <body>
+          <h1>Zero Hour web client preview</h1>
+          <p><a href="$URL/$prefix/" target="_blank" rel="noopener">Open the preview</a> in Chrome or Edge, then choose the Zero Hour and Generals folders of an installed game.</p>
+          <p>Commit <code>${HEAD_SHA:0:7}</code>, built by <a href="$RUN_URL" target="_blank" rel="noopener">this CI run</a>.</p>
+          </body>
+          </html>
+          HTML
+          gh pr-artifact publish "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --name web-preview --commit "$HEAD_SHA" "$RUNNER_TEMP/web-preview.html"
+
+      - name: Link Preview on Pull Request
+        if: ${{ steps.settings.outputs.enabled == 'true' && inputs.pull-request != 0 }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          marker='<!-- genonline-web-preview -->'
+          prefix=${PREFIXES%% *}
+          body="$marker
+          **Web preview** of ${HEAD_SHA:0:7}: $URL/$prefix/
+
+          Open it in Chrome or Edge and choose the Zero Hour and Generals folders of an installed game."
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [[ -n "$existing" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+          fi

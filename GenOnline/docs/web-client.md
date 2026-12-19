@@ -6,7 +6,8 @@ Hour and Generals folders of a copy the tester owns, in place or from a copy in 
 
 ## Get a build
 
-- Download the `GeneralsMD-web` artifact of a Generals Online CI run, or
+- Open the preview of a pull request or release, see [web-previews.md](web-previews.md),
+- download the `GeneralsMD-web` artifact of a Generals Online CI run, or
 - build it with emsdk 7.0.5:
 
 ```sh

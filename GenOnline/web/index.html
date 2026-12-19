@@ -78,6 +78,28 @@ function checkPicked() {
 
 let pickedError = '';
 
+// A preview site serves the data pack of its build, which takes the place of the pack in the picked folder.
+// A page served without packs, such as a local build, keeps the pack of the picked folder.
+async function servedPacks() {
+	try {
+		const response = await fetch('data/packs.txt', { cache: 'no-cache' });
+		if (!response.ok) {
+			return [];
+		}
+		const names = (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
+		return Promise.all(names.map(async (name) => {
+			const pack = await fetch('data/' + encodeURIComponent(name));
+			if (!pack.ok) {
+				throw new Error('the data pack ' + name + ' answered ' + pack.status);
+			}
+			return { path: 'game/data/' + name, file: await pack.blob() };
+		}));
+	} catch (error) {
+		console.error('The data pack of the page did not load: ' + error.message);
+		return [];
+	}
+}
+
 function pickedFilesModule(files) {
 	return {
 		attach(memory, request) {
@@ -226,13 +248,20 @@ document.getElementById('import').onclick = async () => {
 	setBusy(false);
 };
 
-function start(args, files) {
+async function start(args, files) {
+	let picked;
+	if (files) {
+		status.textContent = 'Loading the data pack of this build.';
+		const packs = await servedPacks();
+		const paths = new Set(packs.map((pack) => pack.path));
+		picked = pickedFilesModule(files.filter((entry) => !paths.has(entry.path)).concat(packs));
+	}
 	document.getElementById('setup').style.display = 'none';
 	fitGame();
 	window.addEventListener('resize', fitGame);
 	let lastError = '';
 	window.Module = {
-		pickedFiles: files ? pickedFilesModule(files) : undefined,
+		pickedFiles: picked,
 		canvas: document.getElementById('canvas'),
 		// A fullscreen game asks the browser for fullscreen after the click on Play and then draws at another size than its canvas.
 		arguments: ['-win', '-xres', String(Math.max(window.innerWidth, 800)), '-yres', String(Math.max(window.innerHeight, 600)), ...args],
