@@ -69,6 +69,28 @@ function pickedFiles() {
 	return Array.from(entries, ([path, file]) => ({ path, file }));
 }
 
+// A preview site serves the data pack of its build, which takes the place of the pack in the picked folder.
+// A page served without packs, such as a local build, keeps the pack of the picked folder.
+async function servedPacks() {
+	try {
+		const response = await fetch('data/packs.txt', { cache: 'no-cache' });
+		if (!response.ok) {
+			return [];
+		}
+		const names = (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
+		return Promise.all(names.map(async (name) => {
+			const pack = await fetch('data/' + encodeURIComponent(name));
+			if (!pack.ok) {
+				throw new Error('the data pack ' + name + ' answered ' + pack.status);
+			}
+			return { path: 'game/data/' + name, file: await pack.blob() };
+		}));
+	} catch (error) {
+		console.error('The data pack of the page did not load: ' + error.message);
+		return [];
+	}
+}
+
 // The game calls attach as it mounts the picked folders, and picked-reader.js answers its reads.
 function pickedFilesModule(files) {
 	return {
@@ -182,13 +204,20 @@ document.getElementById('import').onclick = async () => {
 	busy = false;
 };
 
-function start(args) {
+async function start(args) {
 	busy = true;
 	buttons.forEach((button) => button.disabled = true);
+	let picked;
+	if (foldersPicked()) {
+		status.textContent = 'Loading the data pack of this build.';
+		const packs = await servedPacks();
+		const paths = new Set(packs.map((pack) => pack.path));
+		picked = pickedFilesModule(pickedFiles().filter((entry) => !paths.has(entry.path)).concat(packs));
+	}
 	document.getElementById('setup').style.display = 'none';
 	let lastError = '';
 	window.Module = {
-		pickedFiles: foldersPicked() ? pickedFilesModule(pickedFiles()) : undefined,
+		pickedFiles: picked,
 		canvas: document.getElementById('canvas'),
 		arguments: args,
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],

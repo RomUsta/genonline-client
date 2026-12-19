@@ -140,6 +140,22 @@ jobs:
     with:
       preset: ${{ matrix.preset }}
 
+  # Secrets reach only pull requests from branches of this repository, so pull requests from forks get no preview.
+  publish-web-preview:
+    name: Publish Web Preview
+    needs: build-generalsmd-web
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.build-generalsmd-web.result == 'success' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/genonline-publish-web-preview.yml
+    with:
+      prefixes: pr/${{ github.event.pull_request.number }}
+      pull-request: ${{ github.event.pull_request.number }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   # Runs separately so the build jobs, which also run for pull requests, do not need actions: write.
   cleanup-ccache:
     name: Delete Superseded Compiler Caches

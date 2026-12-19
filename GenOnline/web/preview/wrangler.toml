@@ -1,0 +1,10 @@
+# The Cloudflare Worker that serves the web client previews, deployed by the Generals Online CI.
+# CI uploads to the bucket named here, see GenOnline/docs/web-previews.md.
+name = "genonline-web-previews"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "PREVIEWS"
+bucket_name = "genonline-web-previews"

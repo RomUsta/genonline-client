@@ -1,0 +1,35 @@
+name: GenOnline Web Release
+
+permissions:
+  contents: read
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-web:
+    name: Build GeneralsMD
+    permissions:
+      contents: read
+    uses: ./.github/workflows/genonline-build-web.yml
+    with:
+      preset: web
+
+  # A release candidate keeps its own folder, and only a final release moves latest/.
+  publish-web:
+    name: Publish Web Preview
+    needs: build-web
+    permissions:
+      contents: read
+    uses: ./.github/workflows/genonline-publish-web-preview.yml
+    with:
+      prefixes: ${{ contains(github.ref_name, '-') && github.ref_name || format('{0} latest', github.ref_name) }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -131,18 +131,28 @@ jobs:
           key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
 
       # The browser build is a static page with the game script and module, the page, its workers and the local server.
+      # The baseline pack is named like GenOnlineRealtime::CompatibilityVersion, and data/packs.txt lists it for the page.
       - name: Stage GeneralsMD ${{ inputs.preset }} Page
         run: |
           out="build/${{ inputs.preset }}/GeneralsMD"
           stage="$RUNNER_TEMP/stage"
-          mkdir -p "$stage"
+          mkdir -p "$stage/data"
+          tag=$(git describe --tags --match "v[0-9]*" HEAD 2>/dev/null || true)
+          if [[ "$tag" =~ ^v([0-9]{4})\.([0-9]+)\.([0-9]+)(-.*)?$ ]] && (( 10#${BASH_REMATCH[2]} >= 1 && 10#${BASH_REMATCH[2]} <= 12 )); then
+            compat="${BASH_REMATCH[1]}.$((10#${BASH_REMATCH[2]})).$((10#${BASH_REMATCH[3]}))"
+          else
+            date=$(git show -s --format=%ci HEAD)
+            compat="${date:0:4}.$((10#${date:5:2})).0"
+          fi
+          python3 GenOnline/tools/pack_genonline_data.py zerohour "$compat" "$stage/data"
+          (cd "$stage/data" && printf '%s\n' ./*.gpk | sed 's|^\./||' > packs.txt)
           cp -p "$out"/genonline_zerohour.js "$out"/genonline_zerohour.wasm "$stage/"
           for file in index.html import-worker.js picked-reader.js audio-worklet.js serve.py; do
             if [[ -f "$out/$file" ]]; then
               cp -p "$out/$file" "$stage/"
             fi
           done
-          ls -la "$stage"
+          ls -la "$stage" "$stage/data"
 
       - name: Upload GeneralsMD ${{ inputs.preset }} Artifact
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
