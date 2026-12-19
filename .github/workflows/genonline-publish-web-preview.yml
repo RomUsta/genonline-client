@@ -68,7 +68,11 @@ jobs:
         run: |
           npx --yes wrangler@4.176.0 deploy | tee "$RUNNER_TEMP/deploy.log"
           if [[ -z "$PREVIEW_URL" ]]; then
-            PREVIEW_URL=$(grep -o 'https://[^ ]*\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1)
+            PREVIEW_URL=$(grep -o 'https://[^ ]*\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -n 1 || true)
+          fi
+          if [[ -z "$PREVIEW_URL" ]]; then
+            echo "::error::The preview address is unknown: set the WEB_PREVIEW_URL repository variable, see GenOnline/docs/web-previews.md."
+            exit 1
           fi
           echo "url=${PREVIEW_URL%/}" >> "$GITHUB_OUTPUT"
 
