@@ -21,11 +21,18 @@ Artifacts under Feature Preview on github.com.
 
 1. In a Cloudflare account, create an R2 bucket named `genonline-web-previews`.
 2. Add a lifecycle rule to the bucket that deletes objects with the prefix `pr/` 30 days after upload.
-3. Create an API token with the Workers Scripts Edit and Workers R2 Storage Edit permissions for the account.
-4. Add two secrets to the repository: `CLOUDFLARE_API_TOKEN` with the token and `CLOUDFLARE_ACCOUNT_ID` with the
+3. Deploy the Worker once from `GenOnline/web/preview` with `npx wrangler deploy`, because the CI token below can
+   update the Worker but cannot create it.
+4. Under Manage Account, Account API Tokens, create an account API token with two policies:
+   - Individual Workers Editor, scoped to the `genonline-web-previews` Worker, to deploy the Worker.
+   - Workers R2 Storage Bucket Item Write, scoped to the `genonline-web-previews` bucket, to upload the previews.
+     `publish.sh` uploads through the S3 API of R2 with keys derived from the token, because the REST API that
+     Wrangler uses refuses a token that is limited to one bucket.
+5. Add two secrets to the repository: `CLOUDFLARE_API_TOKEN` with the token and `CLOUDFLARE_ACCOUNT_ID` with the
    account ID.
-5. Optionally set the repository variable `WEB_PREVIEW_URL` to a custom domain of the Worker. Without it the links use
-   the `workers.dev` address that the deploy prints.
+6. Set the repository variable `WEB_PREVIEW_URL` to the address of the Worker, such as
+   `https://genonline-web-previews.<subdomain>.workers.dev`, or to a custom domain of it. The token cannot read the
+   `workers.dev` subdomain of the account, so the address the deploy prints is not always complete.
 
 Without the secrets the preview jobs end with a notice and CI stays green.
 
