@@ -88,31 +88,6 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Pull request artifacts are in public preview, so the comment below carries the link when publishing one fails.
-      - name: Publish Pull Request Artifact
-        if: ${{ steps.settings.outputs.enabled == 'true' && inputs.pull-request != 0 }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          URL: ${{ steps.deploy.outputs.url }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          gh extension install github/gh-pr-artifact
-          prefix=${PREFIXES%% *}
-          cat > "$RUNNER_TEMP/web-preview.html" <<HTML
-          <!DOCTYPE html>
-          <html lang="en">
-          <head><meta charset="utf-8"><title>Web preview</title></head>
-          <body>
-          <h1>Zero Hour web client preview</h1>
-          <p><a href="$URL/$prefix/" target="_blank" rel="noopener">Open the preview</a> in Chrome or Edge, then choose the Zero Hour and Generals folders of an installed game.</p>
-          <p>Commit <code>${HEAD_SHA:0:7}</code>, built by <a href="$RUN_URL" target="_blank" rel="noopener">this CI run</a>.</p>
-          </body>
-          </html>
-          HTML
-          gh pr-artifact publish "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --name web-preview --commit "$HEAD_SHA" "$RUNNER_TEMP/web-preview.html"
-
       - name: Link Preview on Pull Request
         if: ${{ steps.settings.outputs.enabled == 'true' && inputs.pull-request != 0 }}
         env:

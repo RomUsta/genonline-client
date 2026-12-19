@@ -13,9 +13,7 @@ with the cross-origin headers the game needs and relays replays from the match d
 All folders share one site, so the game folders a tester imports there serve every preview. Pull requests from forks
 get no preview, because their CI runs without the repository secrets.
 
-A pull request gets the link as a `web-preview` pull request artifact and in a comment that each push updates.
-Pull request artifacts are in public preview, so a viewer sees the Artifacts tab only after turning on Pull Request
-Artifacts under Feature Preview on github.com.
+A pull request gets the link in a comment that each push updates.
 
 ## Set up
 
