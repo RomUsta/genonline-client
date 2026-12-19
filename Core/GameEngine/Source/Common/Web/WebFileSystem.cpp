@@ -1,4 +1,5 @@
 #include "Common/Web/WebFileSystem.h"
+#include "Common/Web/WebPickedFiles.h"
 
 #include <emscripten/wasmfs.h>
 #include <stdio.h>
@@ -6,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-// The page imports the Zero Hour folder to /opfs/game and the Generals folder to /opfs/game/ZH_Generals.
+// The page puts the Zero Hour folder at game and the Generals folder at game/ZH_Generals, picked or imported.
 bool WebMountGameFiles()
 {
 	backend_t opfs = wasmfs_create_opfs_backend();
@@ -17,11 +18,13 @@ bool WebMountGameFiles()
 	}
 	mkdir("/opfs/home", 0777);
 	setenv("HOME", "/opfs/home", 1);
+	// Folders picked on this visit are read in place and take the place of an imported copy.
+	const char *game = WebMountPickedFiles("/picked") ? "/picked/game" : "/opfs/game";
 	// WasmFS leaves out the name of a folder mounted at the root, so the working folder reads back as //game and needs /game to exist.
-	symlink("/opfs/game", "/game");
+	symlink(game, "/game");
 	if (chdir("/game") != 0)
 	{
-		fprintf(stderr, "The browser storage holds no game folder\n");
+		fprintf(stderr, "No game folder was picked or imported\n");
 		return false;
 	}
 	return true;

@@ -81,3 +81,7 @@ endmacro()
 cmake_language(DEFER CALL genonline_zerohour_main_targets)
 # The install rules need the install path that GeneralsMD/CMakeLists.txt reads after this directory.
 cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR}/GeneralsMD CALL genonline_zerohour_install)
+
+if(EMSCRIPTEN AND NOT GENONLINE_WEB_NODE)
+    target_link_libraries(z_generals PRIVATE genonline_web_picked_files)
+endif()

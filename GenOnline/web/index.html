@@ -14,7 +14,7 @@ body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
 </head>
 <body>
 <div id="setup">
-<p>Choose your Zero Hour and Generals game folders once. The browser keeps a copy in its own storage.</p>
+<p>Choose your Zero Hour and Generals game folders, then press Play. The game reads them in place. Import keeps a copy in the browser storage, so later visits can play without choosing the folders again.</p>
 <label>Zero Hour folder <input type="file" id="zerohour" webkitdirectory></label>
 <label>Generals folder <input type="file" id="generals" webkitdirectory></label>
 <button id="import">Import</button> <button id="play" disabled>Play</button>
@@ -62,6 +62,41 @@ function filesOf(input) {
 	return Array.from(input.files, (file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file }));
 }
 
+// Chrome reports a backslash in a file name as a slash, so such a name arrives with an empty folder name.
+function usableParts(parts) {
+	return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
+}
+
+function foldersPicked() {
+	return document.getElementById('zerohour').files.length > 0 && document.getElementById('generals').files.length > 0;
+}
+
+// The picked folders take the layout of the import, Zero Hour at game and Generals at game/ZH_Generals.
+function pickedFiles() {
+	const entries = new Map();
+	for (const [input, target] of [['zerohour', ['game']], ['generals', ['game', 'ZH_Generals']]]) {
+		for (const { path, file } of filesOf(document.getElementById(input))) {
+			const parts = target.concat(path.split('/'));
+			if (usableParts(parts)) {
+				entries.set(parts.join('/'), file);
+			}
+		}
+	}
+	return Array.from(entries, ([path, file]) => ({ path, file }));
+}
+
+// The game calls attach as it mounts the picked folders, and picked-reader.js answers its reads.
+function pickedFilesModule(files) {
+	return {
+		attach(memory, request) {
+			const reader = new Worker('picked-reader.js');
+			reader.onmessage = (event) => console.error('Reading a picked file failed: ' + event.data.error);
+			reader.postMessage({ memory, request, files: files.map((entry) => entry.file) });
+			return files.map((entry) => entry.file.size + '\t' + entry.path).join('\n');
+		},
+	};
+}
+
 function importFolder(input, target, keep) {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker('import-worker.js');
@@ -99,15 +134,20 @@ async function hasImport() {
 }
 
 async function showImportState() {
-	const imported = await hasImport();
+	const ready = foldersPicked() || await hasImport();
 	if (busy) {
 		return;
 	}
-	gameButtons.forEach((button) => button.disabled = !imported);
-	if (!imported) {
-		status.textContent = 'Import the game folders before you play.';
+	gameButtons.forEach((button) => button.disabled = !ready);
+	if (!ready) {
+		status.textContent = 'Choose the game folders, or import them, before you play.';
+	} else if (status.textContent.startsWith('Choose the game folders, or')) {
+		status.textContent = '';
 	}
 }
+
+document.getElementById('zerohour').onchange = showImportState;
+document.getElementById('generals').onchange = showImportState;
 
 // The game reads replays from its user data folder, which sits under HOME in browser storage.
 const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
@@ -166,6 +206,7 @@ function start(args) {
 	window.addEventListener('resize', fitGame);
 	let lastError = '';
 	window.Module = {
+		pickedFiles: foldersPicked() ? pickedFilesModule(pickedFiles()) : undefined,
 		canvas: document.getElementById('canvas'),
 		arguments: args,
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
@@ -184,7 +225,18 @@ function start(args) {
 	document.body.appendChild(script);
 }
 
-document.getElementById('play').onclick = () => start(new URLSearchParams(location.search).getAll('arg'));
+// A replay address waits for Play when the page has neither picked nor imported folders yet.
+let pendingReplay = null;
+
+document.getElementById('play').onclick = () => {
+	if (pendingReplay) {
+		const replay = pendingReplay;
+		pendingReplay = null;
+		replay();
+		return;
+	}
+	start(new URLSearchParams(location.search).getAll('arg'));
+};
 
 // The data is a file from the picker or a promise of the bytes behind a replay address.
 async function watchReplay(name, data) {
@@ -242,10 +294,6 @@ async function startFromAddress() {
 	if (address === null || busy) {
 		return;
 	}
-	if (!(await hasImport())) {
-		status.textContent = 'Import the game folders, then reload this address to watch the replay.';
-		return;
-	}
 	let url;
 	try {
 		url = new URL(address, location.href);
@@ -253,8 +301,16 @@ async function startFromAddress() {
 		status.textContent = 'The replay address is not a valid address.';
 		return;
 	}
-	status.textContent = 'Loading the replay from ' + url + '.';
-	watchReplay(replayName(url), fetchReplay(url));
+	const watch = () => {
+		status.textContent = 'Loading the replay from ' + url + '.';
+		watchReplay(replayName(url), fetchReplay(url));
+	};
+	if (!(await hasImport())) {
+		pendingReplay = watch;
+		status.textContent = 'Choose the game folders, then press Play to watch the linked replay.';
+		return;
+	}
+	watch();
 }
 
 startFromAddress();
