@@ -137,7 +137,7 @@ jobs:
           stage="$RUNNER_TEMP/stage"
           mkdir -p "$stage"
           cp -p "$out"/genonline_zerohour.js "$out"/genonline_zerohour.wasm "$stage/"
-          for file in index.html import-worker.js audio-worklet.js serve.py; do
+          for file in index.html import-worker.js picked-reader.js audio-worklet.js serve.py; do
             if [[ -f "$out/$file" ]]; then
               cp -p "$out/$file" "$stage/"
             fi
