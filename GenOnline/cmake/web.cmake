@@ -42,6 +42,8 @@ else()
     add_library(genonline_web_picked_files STATIC "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/Common/Web/WebPickedFiles.cpp")
     target_include_directories(genonline_web_picked_files PRIVATE
         "${CMAKE_SOURCE_DIR}/Core/GameEngine/Include" "${EMSCRIPTEN_ROOT_PATH}/system/lib/wasmfs")
+    # The game targets get C++20 from deps_config, and the WasmFS headers need it too.
+    target_compile_features(genonline_web_picked_files PRIVATE cxx_std_20)
     add_link_options(-sWASMFS -sFORCE_FILESYSTEM=1 -sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1 -Wl,--wrap=_exit)
 endif()
