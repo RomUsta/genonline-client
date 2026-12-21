@@ -2,24 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Generals Online</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generals Online Web client</title>
 <style>
-body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
-#setup { padding: 24px; }
-#setup label { display: block; margin: 12px 0; }
-#game { position: relative; width: 1024px; height: 768px; margin: 0 auto; }
+/* Colours follow the Generals Online website theme, control shapes follow the Hairline kit of the game. */
+:root {
+	--ground: #0B1114; --panel: #141C1F; --panel-2: #1A2427; --line: #2C3B3F;
+	--txt: #F2EDE0; --mut: #A9A396; --tan: #E3BA6C; --sand: #F7DB9C; --bronze: #BF9048; --ink: #0D151B;
+	--green: #7CC46D; --red: #E5806F;
+	--field: rgba(7, 10, 24, .82); --edge: #626DFA; --edge-off: #4E5073; --txt-off: #8589C5;
+	--ui: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+	--r: 8px; --r-sm: 4px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(1000px 500px at 80% -5%, rgba(227, 186, 108, .08), transparent 60%), var(--ground); color: var(--txt); font: 16px/1.5 var(--ui); }
+body.playing { display: flow-root; background: #000; }
+#setup { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+header { margin-bottom: 24px; }
+.kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+.kicker::before { content: ""; width: 24px; height: 6px; background: repeating-linear-gradient(-45deg, var(--tan) 0 3px, transparent 3px 6px); }
+h1 { margin: 8px 0 0; font-size: clamp(30px, 4vw, 40px); line-height: 1.05; font-weight: 700; letter-spacing: .01em; text-transform: uppercase; }
+h1 em { font-style: normal; color: var(--tan); }
+.note { margin: 12px 0 0; color: var(--mut); max-width: 62ch; }
+.card { margin: 0 0 16px; padding: 24px; border: 0; border-radius: var(--r); background: linear-gradient(180deg, var(--panel-2), var(--panel)); box-shadow: inset 0 1px 0 rgba(247, 219, 156, .10), 0 0 0 1px rgba(44, 59, 63, .7); }
+.card h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
+.card > p { margin: 0 0 16px; color: var(--mut); font-size: 14px; }
+.folder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.folder:first-of-type { border-top: 0; }
+.folder label { font-weight: 700; }
+.folder input[type=file] { grid-column: 1 / -1; max-width: 100%; color: var(--mut); font: 14px var(--ui); }
+.folder .detail { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
+.badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--edge-off); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-off); }
+.badge[data-state=ready] { border-color: var(--green); color: var(--green); }
+input[type=file]::file-selector-button, button { min-height: 40px; padding: 0 18px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--field); color: var(--txt); font: 700 15px/1 var(--ui); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+input[type=file]::file-selector-button { margin-right: 12px; }
+input[type=file]:hover::file-selector-button, button:hover:not(:disabled) { border-color: var(--tan); }
+button:active:not(:disabled) { background: #2B34B8; color: var(--tan); }
+button.primary { border-color: var(--tan); background: var(--tan); color: var(--ink); box-shadow: inset 0 -3px 0 var(--bronze); }
+button.primary:hover:not(:disabled) { background: var(--sand); border-color: var(--sand); }
+button.primary:active:not(:disabled) { background: var(--tan); color: var(--ink); box-shadow: inset 0 -1px 0 var(--bronze); }
+button:disabled, input:disabled { cursor: not-allowed; }
+button:disabled, input:disabled::file-selector-button { border-color: var(--edge-off); background: transparent; color: var(--txt-off); box-shadow: none; cursor: not-allowed; }
+input:disabled { color: var(--txt-off); }
+:focus-visible { outline: 2px solid var(--sand); outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.actions .hint { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--mut); }
+.replay { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.replay label { font-weight: 700; }
+#status { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--r-sm); border: 1px solid var(--line); border-left: 4px solid var(--tan); background: var(--field); font-size: 14px; overflow-wrap: anywhere; }
+#status:empty { display: none; }
+#status[data-kind=error] { border-left-color: var(--red); }
+#game { position: relative; width: 1024px; height: 768px; margin: 0 auto; background: #000; }
+body:not(.playing) #game { display: none; }
 #game canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #screen { pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="setup">
-<p>Choose your Zero Hour and Generals game folders, then press Play. The game reads them in place. Import keeps a copy in the browser storage, so later visits can play without choosing the folders again.</p>
-<label>Zero Hour folder <input type="file" id="zerohour" webkitdirectory></label>
-<label>Generals folder <input type="file" id="generals" webkitdirectory></label>
-<button id="import">Import</button> <button id="play" disabled>Play</button>
-<label>Watch a Zero Hour replay <input type="file" id="replay" accept=".rep" disabled></label>
-<p id="status"></p>
+<header>
+<span class="kicker">Web client</span>
+<h1>Generals <em>Online</em></h1>
+<p class="note">This is a test build for testers who own the game. It reads your own Zero Hour and Generals folders in the browser, and nothing is uploaded.</p>
+</header>
+<p id="status" role="status" aria-live="polite"></p>
+<section class="card" aria-labelledby="folders-title">
+<h2 id="folders-title">1. Game folders</h2>
+<p>The game reads the folders in place. Chrome asks to upload the files, but they stay on this computer.</p>
+<div class="folder">
+<label for="zerohour">Zero Hour folder</label>
+<span class="badge" id="zerohour-badge" data-state="missing">Missing</span>
+<input type="file" id="zerohour" webkitdirectory>
+<p class="detail" id="zerohour-detail">No folder chosen.</p>
+</div>
+<div class="folder">
+<label for="generals">Generals folder</label>
+<span class="badge" id="generals-badge" data-state="missing">Missing</span>
+<input type="file" id="generals" webkitdirectory>
+<p class="detail" id="generals-detail">No folder chosen.</p>
+</div>
+</section>
+<section class="card" aria-labelledby="play-title">
+<h2 id="play-title">2. Play</h2>
+<p>Play starts the game from the chosen folders. Import keeps a copy in the browser storage, so later visits can play without choosing the folders again.</p>
+<div class="actions">
+<button id="play" class="primary" disabled>Play</button>
+<button id="import">Import</button>
+<p class="hint">Import copies both folders into browser storage and needs up to 2.6 GB of free space.</p>
+</div>
+<div class="replay">
+<label for="replay">Watch a Zero Hour replay</label>
+<input type="file" id="replay" accept=".rep" disabled>
+</div>
+</section>
 </div>
 <div id="game">
 <canvas id="canvas" width="1024" height="768" tabindex="0"></canvas>
@@ -28,6 +103,23 @@ body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
 <script src="picked-folders.js"></script>
 <script>
 const status = document.getElementById('status');
+
+// The status area shows a failure in red, judged from the message text.
+new MutationObserver(() => {
+	status.dataset.kind = /failed|cannot|not a valid|exited|first\./.test(status.textContent) ? 'error' : 'info';
+}).observe(status, { childList: true, characterData: true, subtree: true });
+
+// The folder cards show the name and the file count of each picked folder.
+function showFolder(id) {
+	const files = document.getElementById(id).files;
+	const ready = files.length > 0;
+	const badge = document.getElementById(id + '-badge');
+	badge.dataset.state = ready ? 'ready' : 'missing';
+	badge.textContent = ready ? 'Ready' : 'Missing';
+	document.getElementById(id + '-detail').textContent = ready
+		? files[0].webkitRelativePath.split('/')[0] + ', ' + files.length.toLocaleString() + ' files'
+		: 'No folder chosen.';
+}
 
 // Each page has its own channel so two games in one browser do not show each other's frames.
 const presentChannel = 'genonline-present-' + crypto.randomUUID();
@@ -190,8 +282,12 @@ async function showImportState() {
 	status.textContent = message;
 }
 
-document.getElementById('zerohour').onchange = showImportState;
-document.getElementById('generals').onchange = showImportState;
+for (const id of ['zerohour', 'generals']) {
+	document.getElementById(id).onchange = () => {
+		showFolder(id);
+		showImportState();
+	};
+}
 
 // The game reads replays from its user data folder, which sits under HOME in browser storage.
 const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
@@ -283,6 +379,7 @@ async function start(args, files) {
 		return;
 	}
 	document.getElementById('setup').style.display = 'none';
+	document.body.classList.add('playing');
 	fitGame();
 	window.addEventListener('resize', fitGame);
 	let lastError = '';
