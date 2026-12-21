@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generals Online Web client</title>
 <style>
-/* Colours follow the Generals Online website theme, control shapes follow the Hairline kit of the game. */
+/* Colours and controls follow the Generals Online website theme. */
 :root {
 	--ground: #0B1114; --panel: #141C1F; --panel-2: #1A2427; --line: #2C3B3F;
 	--txt: #F2EDE0; --mut: #A9A396; --tan: #E3BA6C; --sand: #F7DB9C; --bronze: #BF9048; --ink: #0D151B;
 	--green: #7CC46D; --red: #E5806F;
-	--field: rgba(7, 10, 24, .82); --edge: #626DFA; --edge-off: #4E5073; --txt-off: #8589C5;
+	--field: #0E1517; --off: #6E6A60;
 	--ui: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 	--r: 8px; --r-sm: 4px;
 }
@@ -27,28 +27,32 @@ h1 em { font-style: normal; color: var(--tan); }
 .card { margin: 0 0 16px; padding: 24px; border: 0; border-radius: var(--r); background: linear-gradient(180deg, var(--panel-2), var(--panel)); box-shadow: inset 0 1px 0 rgba(247, 219, 156, .10), 0 0 0 1px rgba(44, 59, 63, .7); }
 .card h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
 .card > p { margin: 0 0 16px; color: var(--mut); font-size: 14px; }
-.folder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.folder { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
 .folder:first-of-type { border-top: 0; }
-.folder label { font-weight: 700; }
-.folder input[type=file] { grid-column: 1 / -1; max-width: 100%; color: var(--mut); font: 14px var(--ui); }
-.folder .detail { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
-.badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--edge-off); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--txt-off); }
+.folder > label:first-child { grid-column: 1 / 3; font-weight: 700; }
+.folder .detail { grid-row: 2; align-self: center; }
+.folder .btn { grid-row: 2; grid-column: 1; }
+.folder .badge { grid-column: 3; grid-row: 1; }
+.folder .detail { grid-column: 2; margin: 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
+.badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--off); }
 .badge[data-state=ready] { border-color: var(--green); color: var(--green); }
-input[type=file]::file-selector-button, button { min-height: 40px; padding: 0 18px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--field); color: var(--txt); font: 700 15px/1 var(--ui); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
-input[type=file]::file-selector-button { margin-right: 12px; }
-input[type=file]:hover::file-selector-button, button:hover:not(:disabled) { border-color: var(--tan); }
-button:active:not(:disabled) { background: #2B34B8; color: var(--tan); }
+.btn, button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); color: var(--txt); font: 700 15px/1 var(--ui); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.btn:hover, button:hover:not(:disabled) { border-color: var(--tan); color: var(--tan); }
+button:active:not(:disabled) { background: var(--panel); }
 button.primary { border-color: var(--tan); background: var(--tan); color: var(--ink); box-shadow: inset 0 -3px 0 var(--bronze); }
-button.primary:hover:not(:disabled) { background: var(--sand); border-color: var(--sand); }
-button.primary:active:not(:disabled) { background: var(--tan); color: var(--ink); box-shadow: inset 0 -1px 0 var(--bronze); }
-button:disabled, input:disabled { cursor: not-allowed; }
-button:disabled, input:disabled::file-selector-button { border-color: var(--edge-off); background: transparent; color: var(--txt-off); box-shadow: none; cursor: not-allowed; }
-input:disabled { color: var(--txt-off); }
+button.primary:hover:not(:disabled) { background: var(--sand); border-color: var(--sand); color: var(--ink); }
+button.primary:active:not(:disabled) { background: var(--tan); box-shadow: inset 0 -1px 0 var(--bronze); }
+button:disabled, input:disabled + .btn { border-color: var(--line); background: transparent; color: var(--off); box-shadow: none; cursor: not-allowed; }
+input:disabled + .btn:hover { color: var(--off); border-color: var(--line); }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+input:focus-visible + .btn { outline: 2px solid var(--sand); outline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--sand); outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .actions .hint { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--mut); }
 .replay { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.replay label { font-weight: 700; }
+.replay > label:first-child { font-weight: 700; }
+.replay .row { display: flex; align-items: center; gap: 16px; }
+.replay .detail { margin: 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
 #status { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--r-sm); border: 1px solid var(--line); border-left: 4px solid var(--tan); background: var(--field); font-size: 14px; overflow-wrap: anywhere; }
 #status:empty { display: none; }
 #status[data-kind=error] { border-left-color: var(--red); }
@@ -72,13 +76,15 @@ body:not(.playing) #game { display: none; }
 <div class="folder">
 <label for="zerohour">Zero Hour folder</label>
 <span class="badge" id="zerohour-badge" data-state="missing">Missing</span>
-<input type="file" id="zerohour" webkitdirectory>
+<input type="file" id="zerohour" class="vh" webkitdirectory>
+<label class="btn" for="zerohour" aria-hidden="true">Choose folder</label>
 <p class="detail" id="zerohour-detail">No folder chosen.</p>
 </div>
 <div class="folder">
 <label for="generals">Generals folder</label>
 <span class="badge" id="generals-badge" data-state="missing">Missing</span>
-<input type="file" id="generals" webkitdirectory>
+<input type="file" id="generals" class="vh" webkitdirectory>
+<label class="btn" for="generals" aria-hidden="true">Choose folder</label>
 <p class="detail" id="generals-detail">No folder chosen.</p>
 </div>
 </section>
@@ -92,7 +98,11 @@ body:not(.playing) #game { display: none; }
 </div>
 <div class="replay">
 <label for="replay">Watch a Zero Hour replay</label>
-<input type="file" id="replay" accept=".rep" disabled>
+<div class="row">
+<input type="file" id="replay" class="vh" accept=".rep" disabled>
+<label class="btn" for="replay" aria-hidden="true">Choose replay</label>
+<p class="detail" id="replay-detail">No replay chosen.</p>
+</div>
 </div>
 </section>
 </div>
@@ -458,6 +468,12 @@ async function watchReplay(name, data) {
 	}
 	startChecked(['-replay', name]);
 }
+
+// The replay input is cleared after a pick, so a capture listener reads the name first.
+document.getElementById('replay').addEventListener('change', (event) => {
+	const file = event.target.files[0];
+	document.getElementById('replay-detail').textContent = file ? file.name : 'No replay chosen.';
+}, true);
 
 document.getElementById('replay').onchange = (event) => {
 	const file = event.target.files[0];
