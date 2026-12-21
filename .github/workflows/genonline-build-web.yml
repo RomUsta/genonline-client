@@ -39,6 +39,9 @@ jobs:
           fetch-depth: 0
           filter: tree:0
 
+      - name: Test Web Page Scripts
+        run: node --test GenOnline/web/picked-folders.test.js
+
       # The host tools of the cross-compiled ports and the bgfx shader compiler build natively, and bgfx needs the X11 and OpenGL headers on Linux.
       - name: Install Build Tools
         run: |
@@ -137,7 +140,7 @@ jobs:
           stage="$RUNNER_TEMP/stage"
           mkdir -p "$stage"
           cp -p "$out"/genonline_zerohour.js "$out"/genonline_zerohour.wasm "$stage/"
-          for file in index.html import-worker.js picked-reader.js audio-worklet.js serve.py; do
+          for file in index.html import-worker.js picked-folders.js picked-reader.js audio-worklet.js serve.py; do
             if [[ -f "$out/$file" ]]; then
               cp -p "$out/$file" "$stage/"
             fi
