@@ -114,10 +114,11 @@ body:not(.playing) #game { display: none; }
 <script>
 const status = document.getElementById('status');
 
-// The status area shows a failure in red, judged from the message text.
-new MutationObserver(() => {
-	status.dataset.kind = /failed|cannot|not a valid|exited|first\./.test(status.textContent) ? 'error' : 'info';
-}).observe(status, { childList: true, characterData: true, subtree: true });
+// The status area shows an error in red and anything else as information.
+function setStatus(text, kind) {
+	status.textContent = text;
+	status.dataset.kind = kind || 'info';
+}
 
 // The folder cards show the name and the file count of each picked folder.
 function showFolder(id) {
@@ -231,7 +232,7 @@ function importFolder(input, target, keep) {
 				worker.terminate();
 				event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.skipped);
 			} else {
-				status.textContent = target.join('/') + ': ' + event.data.progress + ' of ' + event.data.total;
+				setStatus(target.join('/') + ': ' + event.data.progress + ' of ' + event.data.total);
 			}
 		};
 		worker.onerror = (event) => {
@@ -289,7 +290,7 @@ async function showImportState() {
 	}
 	gameButtons.forEach((button) => button.disabled = !ready);
 	document.getElementById('import').disabled = foldersPicked() && !ready;
-	status.textContent = message;
+	setStatus(message, foldersPicked() && !ready ? 'error' : 'info');
 }
 
 for (const id of ['zerohour', 'generals']) {
@@ -340,7 +341,7 @@ document.getElementById('import').onclick = async () => {
 	const zeroHour = document.getElementById('zerohour');
 	const generals = document.getElementById('generals');
 	if (zeroHour.files.length === 0 || generals.files.length === 0) {
-		status.textContent = 'Choose the Zero Hour folder and the Generals folder first.';
+		setStatus('Choose the Zero Hour folder and the Generals folder first.', 'error');
 		return;
 	}
 	if (checkPicked().errors.length > 0) {
@@ -357,7 +358,7 @@ document.getElementById('import').onclick = async () => {
 		});
 		const skipped = (await importFolder(zeroHour, ['game'], 'ZH_Generals')).concat(await importFolder(generals, ['game', 'ZH_Generals'], null));
 		await root.getFileHandle(importMarker, { create: true });
-		status.textContent = 'Import finished.';
+		setStatus('Import finished.');
 		if (skipped.length > 0) {
 			const more = skipped.length > 10 ? ' and ' + (skipped.length - 10) + ' more' : '';
 			status.textContent += ' Skipped files with names the browser storage does not allow: ' + skipped.slice(0, 10).join(', ') + more + '.';
@@ -366,7 +367,7 @@ document.getElementById('import').onclick = async () => {
 	} catch (error) {
 		setBusy(false);
 		await showImportState();
-		status.textContent = 'Import failed: ' + error.message + '.';
+		setStatus('Import failed: ' + error.message + '.', 'error');
 		return;
 	}
 	setBusy(false);
@@ -374,7 +375,7 @@ document.getElementById('import').onclick = async () => {
 
 async function start(args, files) {
 	let picked;
-	status.textContent = 'Loading the data pack of this build.';
+	setStatus('Loading the data pack of this build.');
 	try {
 		const packs = await servedPacks();
 		if (files) {
@@ -385,7 +386,7 @@ async function start(args, files) {
 	} catch (error) {
 		setBusy(false);
 		await showImportState();
-		status.textContent = 'Loading the data pack failed: ' + error.message + '. Press Play to try again.';
+		setStatus('Loading the data pack failed: ' + error.message + '. Press Play to try again.', 'error');
 		return;
 	}
 	document.getElementById('setup').style.display = 'none';
@@ -407,7 +408,7 @@ async function start(args, files) {
 			window.removeEventListener('resize', fitGame);
 			game.removeAttribute('style');
 			const reason = code !== 0 && (pickedError || lastError) ? ': ' + (pickedError || lastError) : '';
-			status.textContent = 'The game exited with code ' + code + reason + '. Reload the page to play again.';
+			setStatus('The game exited with code ' + code + reason + '. Reload the page to play again.', 'error');
 			document.getElementById('setup').style.display = '';
 		},
 	};
@@ -434,7 +435,7 @@ async function startChecked(args) {
 		} catch (error) {
 			setBusy(false);
 			await showImportState();
-			status.textContent = 'A chosen file cannot be read, so choose the folders again: ' + error.message + '.';
+			setStatus('A chosen file cannot be read, so choose the folders again: ' + error.message + '.', 'error');
 			return;
 		}
 	}
@@ -463,7 +464,7 @@ async function watchReplay(name, data) {
 		setBusy(false);
 		document.getElementById('import').disabled = false;
 		await showImportState();
-		status.textContent = 'Loading the replay failed: ' + error.message + '.';
+		setStatus('Loading the replay failed: ' + error.message + '.', 'error');
 		return;
 	}
 	startChecked(['-replay', name]);
@@ -482,7 +483,7 @@ document.getElementById('replay').onchange = (event) => {
 		return;
 	}
 	if (file.name.includes('/') || file.name.includes('\\')) {
-		status.textContent = 'The replay file name cannot contain a folder separator.';
+		setStatus('The replay file name cannot contain a folder separator.', 'error');
 		return;
 	}
 	watchReplay(file.name, file);
@@ -520,11 +521,11 @@ async function startFromAddress() {
 	try {
 		url = new URL(address, location.href);
 	} catch {
-		status.textContent = 'The replay address is not a valid address.';
+		setStatus('The replay address is not a valid address.', 'error');
 		return;
 	}
 	const watch = () => {
-		status.textContent = 'Loading the replay from ' + url + '.';
+		setStatus('Loading the replay from ' + url + '.');
 		watchReplay(replayName(url), fetchReplay(url));
 	};
 	// A click on Play during the storage check would start a second game next to the replay.
@@ -533,7 +534,7 @@ async function startFromAddress() {
 		pendingReplay = watch;
 		setBusy(false);
 		await showImportState();
-		status.textContent = 'Choose the game folders, then press Play to watch the linked replay.';
+		setStatus('Choose the game folders, then press Play to watch the linked replay.');
 		return;
 	}
 	watch();
