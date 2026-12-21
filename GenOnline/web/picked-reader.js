@@ -5,7 +5,7 @@ const CHUNK = 16 * 1024 * 1024;
 const EIO = 29;
 
 onmessage = (event) => {
-	const { memory, request, files } = event.data;
+	const { memory, request, files, paths } = event.data;
 	const reader = new FileReaderSync();
 	const at = request >> 2;
 	for (;;) {
@@ -19,8 +19,9 @@ onmessage = (event) => {
 		const length = words[at + LENGTH] >>> 0;
 		const buffer = words[at + BUFFER] >>> 0;
 		let result = 0;
+		const index = words[at + FILE] >>> 0;
 		try {
-			const file = files[words[at + FILE] >>> 0];
+			const file = files[index];
 			while (result < length) {
 				const end = offset + result + Math.min(CHUNK, length - result);
 				const bytes = new Uint8Array(reader.readAsArrayBuffer(file.slice(offset + result, end)));
@@ -30,9 +31,13 @@ onmessage = (event) => {
 				new Uint8Array(memory.buffer).set(bytes, buffer + result);
 				result += bytes.length;
 			}
+			// The game never asks past the size seen at the pick, so a short read means the file shrank.
+			if (result < length) {
+				throw new Error('the file is shorter than when it was chosen');
+			}
 		} catch (error) {
-			// Chrome refuses to read a file that changed on disk after the pick.
-			postMessage({ error: String(error) });
+			// Chrome refuses to read a file that changed on disk after the pick, or one that lost its permission.
+			postMessage({ error: 'Reading the picked file ' + (paths ? paths[index] : index) + ' failed: ' + error });
 			result = -EIO;
 		}
 		const answer = new Int32Array(memory.buffer);

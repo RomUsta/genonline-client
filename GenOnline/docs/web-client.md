@@ -17,6 +17,7 @@ cmake --build --preset web
 
 The page is in `build/web/GeneralsMD`: `index.html`, `genonline_zerohour.js`, `genonline_zerohour.wasm`, the three worker
 scripts and `serve.py`.
+The page also loads `picked-folders.js` and `picked-reader.js`.
 
 ## Run it
 
@@ -37,7 +38,10 @@ The Zero Hour folder needs the Generals Online data pack of the build, `data/gen
 it the game shows the retail menus, and a release-tagged build exits.
 
 1. Choose the Zero Hour folder and the Generals folder of the installed game. Chrome asks to upload the files, but
-   nothing leaves the computer. The game reads the folders in place, so they can stay under Program Files.
+   nothing leaves the computer. The game reads the folders in place, so they can stay under Program Files. The page
+   checks that the Zero Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped
+   pair, an empty folder or a parent folder. Play and Import stay off until the check passes. A missing data pack only
+   warns. File names are matched without regard to case.
 2. Press Play to start the game. Chosen folders are read again on each visit, so choose them again after a reload.
    Import instead copies the folders into the browser storage, about 2.6 GB, and later visits can press Play without
    choosing them. Import again after the game files change. Folders chosen on a visit take the place of the copy.
@@ -72,8 +76,11 @@ recorded with. A replay name without a folder is read from the Replays folder in
 
 ## Limits
 
-- Chrome refuses to read a chosen file that changed on disk after it was chosen. Choose the folders again after the
-  game files change.
+- Chrome refuses to read a chosen file that changed on disk after it was chosen. Play reads the first byte of the key
+  files and names the file that fails. A file that fails during the game ends the game with that file name in the
+  message. Choose the folders again after the game files change.
+- Files whose names differ only in case keep the first one. Files with an empty, `.`, `..` or backslash name part are
+  left out.
 - Files the game writes into a chosen folder stay in memory and are gone after a reload. Options and replays live in
   the browser storage in both cases.
 - The intro and briefing videos do not play. The screen stays black for their length.

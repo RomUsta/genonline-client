@@ -25,6 +25,7 @@ body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
 <canvas id="canvas" width="1024" height="768" tabindex="0"></canvas>
 <canvas id="screen" width="1024" height="768"></canvas>
 </div>
+<script src="picked-folders.js"></script>
 <script>
 const status = document.getElementById('status');
 
@@ -62,36 +63,44 @@ function filesOf(input) {
 	return Array.from(input.files, (file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file }));
 }
 
-// Chrome reports a backslash in a file name as a slash, so such a name arrives with an empty folder name.
-function usableParts(parts) {
-	return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
-}
-
 function foldersPicked() {
 	return document.getElementById('zerohour').files.length > 0 && document.getElementById('generals').files.length > 0;
 }
 
-// The picked folders take the layout of the import, Zero Hour at game and Generals at game/ZH_Generals.
 function pickedFiles() {
-	const entries = new Map();
-	for (const [input, target] of [['zerohour', ['game']], ['generals', ['game', 'ZH_Generals']]]) {
-		for (const { path, file } of filesOf(document.getElementById(input))) {
-			const parts = target.concat(path.split('/'));
-			if (usableParts(parts)) {
-				entries.set(parts.join('/'), file);
-			}
-		}
-	}
-	return Array.from(entries, ([path, file]) => ({ path, file }));
+	return PickedFolders.mapPicked(filesOf(document.getElementById('zerohour')), filesOf(document.getElementById('generals'))).entries;
 }
+
+// Wrong folders block Play and Import, a missing data pack only warns.
+function checkPicked() {
+	const paths = (id) => filesOf(document.getElementById(id)).map((entry) => entry.path);
+	return PickedFolders.checkFolders(paths('zerohour'), paths('generals'));
+}
+
+// The last failure of the reader, shown when the game exits.
+let pickedError = '';
 
 // The game calls attach as it mounts the picked folders, and picked-reader.js answers its reads.
 function pickedFilesModule(files) {
 	return {
 		attach(memory, request) {
 			const reader = new Worker('picked-reader.js');
-			reader.onmessage = (event) => console.error('Reading a picked file failed: ' + event.data.error);
-			reader.postMessage({ memory, request, files: files.map((entry) => entry.file) });
+			reader.onmessage = (event) => {
+				pickedError = event.data.error;
+				console.error(pickedError);
+			};
+			// A worker that cannot run leaves the game waiting, so its failure answers the pending read.
+			reader.onerror = () => {
+				pickedError = 'The picked file reader failed to run.';
+				console.error(pickedError);
+				const words = new Int32Array(memory.buffer);
+				if (Atomics.load(words, (request >> 2)) === 1) {
+					Atomics.store(words, (request >> 2) + 6, -29);
+					Atomics.store(words, request >> 2, 2);
+					Atomics.notify(words, request >> 2);
+				}
+			};
+			reader.postMessage({ memory, request, files: files.map((entry) => entry.file), paths: files.map((entry) => entry.path) });
 			return files.map((entry) => entry.file.size + '\t' + entry.path).join('\n');
 		},
 	};
@@ -134,16 +143,22 @@ async function hasImport() {
 }
 
 async function showImportState() {
-	const ready = foldersPicked() || await hasImport();
+	let ready = false;
+	let message = '';
+	if (foldersPicked()) {
+		const check = checkPicked();
+		ready = check.errors.length === 0;
+		message = check.errors.concat(check.warnings).join(' ');
+	} else {
+		ready = await hasImport();
+		message = ready ? '' : 'Choose the game folders, or import them, before you play.';
+	}
 	if (busy) {
 		return;
 	}
 	gameButtons.forEach((button) => button.disabled = !ready);
-	if (!ready) {
-		status.textContent = 'Choose the game folders, or import them, before you play.';
-	} else if (status.textContent.startsWith('Choose the game folders, or')) {
-		status.textContent = '';
-	}
+	document.getElementById('import').disabled = foldersPicked() && !ready;
+	status.textContent = message;
 }
 
 document.getElementById('zerohour').onchange = showImportState;
@@ -172,6 +187,10 @@ document.getElementById('import').onclick = async () => {
 	const generals = document.getElementById('generals');
 	if (zeroHour.files.length === 0 || generals.files.length === 0) {
 		status.textContent = 'Choose the Zero Hour folder and the Generals folder first.';
+		return;
+	}
+	if (checkPicked().errors.length > 0) {
+		showImportState();
 		return;
 	}
 	busy = true;
@@ -215,7 +234,7 @@ function start(args) {
 			console.error(text);
 		},
 		onExit: (code) => {
-			const reason = code !== 0 && lastError ? ': ' + lastError : '';
+			const reason = code !== 0 && (pickedError || lastError) ? ': ' + (pickedError || lastError) : '';
 			status.textContent = 'The game exited with code ' + code + reason + '. Reload the page to play again.';
 			document.getElementById('setup').style.display = '';
 		},
@@ -223,6 +242,23 @@ function start(args) {
 	const script = document.createElement('script');
 	script.src = 'genonline_zerohour.js';
 	document.body.appendChild(script);
+}
+
+// Play reads the first bytes of the key files, so a file that changed or lost access after the pick shows a message instead of a stalled game.
+async function startChecked(args) {
+	if (foldersPicked()) {
+		try {
+			for (const entry of PickedFolders.probeEntries(pickedFiles())) {
+				await entry.file.slice(0, 1).arrayBuffer();
+			}
+		} catch (error) {
+			busy = false;
+			await showImportState();
+			status.textContent = 'A chosen file cannot be read, so choose the folders again: ' + error.message + '.';
+			return;
+		}
+	}
+	start(args);
 }
 
 // A replay address waits for Play when the page has neither picked nor imported folders yet.
@@ -235,7 +271,7 @@ document.getElementById('play').onclick = () => {
 		replay();
 		return;
 	}
-	start(new URLSearchParams(location.search).getAll('arg'));
+	startChecked(new URLSearchParams(location.search).getAll('arg'));
 };
 
 // The data is a file from the picker or a promise of the bytes behind a replay address.
@@ -251,7 +287,7 @@ async function watchReplay(name, data) {
 		status.textContent = 'Loading the replay failed: ' + error.message + '.';
 		return;
 	}
-	start(['-replay', name]);
+	startChecked(['-replay', name]);
 }
 
 document.getElementById('replay').onchange = (event) => {
