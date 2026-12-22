@@ -10,12 +10,10 @@ async function folderFor(root, parts) {
 }
 
 // A new import replaces the old copy, so files the player removed or renamed do not stay behind.
-async function clearFolder(folder, keep) {
+async function clearFolder(folder) {
 	const names = [];
 	for await (const name of folder.keys()) {
-		if (name !== keep) {
-			names.push(name);
-		}
+		names.push(name);
 	}
 	for (const name of names) {
 		await folder.removeEntry(name, { recursive: true });
@@ -48,10 +46,10 @@ function storable(parts) {
 }
 
 onmessage = async (event) => {
-	const { target, keep, files } = event.data;
+	const { target, files } = event.data;
 	try {
 		const root = await navigator.storage.getDirectory();
-		await clearFolder(await folderFor(root, target), keep);
+		await clearFolder(await folderFor(root, target));
 		let done = 0;
 		const skipped = [];
 		for (const { path, file } of files) {

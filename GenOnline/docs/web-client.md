@@ -38,17 +38,18 @@ them and listens on `127.0.0.1` only. A plain file server or opening `index.html
 The Zero Hour folder needs the Generals Online data pack of the build, `data/genonline_zerohour@<version>.gpk`. The
 pack holds the fonts, so without it the game shows no text, and a release-tagged build exits.
 
-1. Choose the Zero Hour folder and the Generals folder of the installed game. Chrome asks to upload the files, but
-   nothing leaves the computer. The game reads the folders in place, so they can stay under Program Files. The page
-   checks that the Zero Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped
-   pair, an empty folder or a parent folder. Play and Import stay off until the check passes. The Zero
-   Hour folder also needs the data pack, unless `data/packs.txt` next to the page names one that the page serves.
-   File names are matched without regard to case.
+1. Choose the Zero Hour folder of the installed game. Chrome asks to upload the files, but nothing leaves the computer.
+   The game reads the folder in place, so it can stay under Program Files. A Steam install holds Generals in the
+   `ZH_Generals` folder. The page asks for the Generals folder only when that one is missing. It checks that the Zero
+   Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped pair, an empty folder
+   or a parent folder. Play and Import stay off until the check passes. The Zero Hour folder also
+   needs the data pack, unless `data/packs.txt` next to the page names one that the page serves. File names are
+   matched without regard to case.
 2. Press Play to start the game. It draws at the size that the browser window has at that moment, and a later resize
    scales the picture. Chosen folders are read again on each visit, so choose them again after a reload.
    Import instead copies the folders into the browser storage, about 2.6 GB, and later visits can press Play without
    choosing them. Import again after the game files change. Folders chosen on a visit take the place of the copy.
-   Play and the replay picker stay off until both folders are chosen or an import finishes.
+   Play and the replay picker stay off until the game is chosen or an import finishes.
 3. To watch a replay, pick a `.rep` file with "Watch a Zero Hour replay". The page saves it in the replays folder of the
    game and starts it.
 4. The game runs once per page. Reload the page to start it again.

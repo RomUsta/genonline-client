@@ -4,6 +4,8 @@
 	const MARKERS = { zerohour: 'inizh.big', generals: 'ini.big' };
 	const SHOWN = { zerohour: 'INIZH.big', generals: 'INI.big' };
 	const NAMES = { zerohour: 'Zero Hour', generals: 'Generals' };
+	// A Steam install keeps Generals in this folder of Zero Hour, which is also where the game looks for it.
+	const NESTED_GENERALS = 'zh_generals/';
 	const DATA_PACK = /^data\/genonline_zerohour@[^/]+\.gpk$/i;
 
 	// An empty folder name is a backslash that Chrome reports as a slash, and a line break would split the list of lines that the game gets.
@@ -11,9 +13,14 @@
 		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\\n]/.test(part));
 	}
 
+	// The Generals inside the Zero Hour folder wins over a separate one, and a leftover folder without the game gives way to it.
 	// Names that differ only in case keep the first file, because a Windows folder never holds both.
 	function mapPicked(zeroHour, generals) {
-		zeroHour = zeroHour.filter(({ path }) => !path.toLowerCase().startsWith('zh_generals/'));
+		if (hasGenerals(zeroHour.map((entry) => entry.path))) {
+			generals = [];
+		} else if (generals.length > 0) {
+			zeroHour = zeroHour.filter(({ path }) => !path.toLowerCase().startsWith(NESTED_GENERALS));
+		}
 		const seen = new Map();
 		const skipped = [];
 		const duplicates = [];
@@ -65,16 +72,27 @@
 		return paths.some((path) => path.toLowerCase() === wanted);
 	}
 
+	function hasGenerals(zeroHour) {
+		return hasPath(zeroHour, NESTED_GENERALS + MARKERS.generals);
+	}
+
+	// True when the Zero Hour folder is right but the tester still has to choose a Generals folder.
+	function needsGenerals(zeroHour, generals) {
+		return generals.length === 0 && hasPath(zeroHour, MARKERS.zerohour) && !hasGenerals(zeroHour);
+	}
+
 	// The marker may sit one folder down when the tester picked the parent of the game folder.
 	function nestedFolder(paths, marker) {
 		const hit = paths.find((path) => path.toLowerCase().endsWith('/' + marker) && path.split('/').length === 2);
 		return hit ? hit.split('/')[0] : null;
 	}
 
+	// The Generals folder counts only when it was picked and the Zero Hour folder does not hold the game already.
 	function checkFolders(zeroHour, generals, packServed) {
 		const errors = [];
 		const picked = { zerohour: zeroHour, generals };
-		for (const kind of ['zerohour', 'generals']) {
+		const kinds = generals.length === 0 || hasGenerals(zeroHour) ? ['zerohour'] : ['zerohour', 'generals'];
+		for (const kind of kinds) {
 			const paths = picked[kind];
 			const other = kind === 'zerohour' ? 'generals' : 'zerohour';
 			if (paths.length === 0) {
@@ -105,7 +123,7 @@
 		return entries.filter((entry) => /^game\/(zh_generals\/)?ini(zh)?\.big$/i.test(entry.path) || DATA_PACK.test(entry.path.replace(/^game\//i, '')));
 	}
 
-	const api = { usableParts, mapPicked, overlay, checkFolders, probeEntries };
+	const api = { usableParts, mapPicked, overlay, hasGenerals, needsGenerals, checkFolders, probeEntries };
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = api;
 	} else {

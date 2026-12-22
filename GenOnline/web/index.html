@@ -28,6 +28,7 @@ h1 em { font-style: normal; color: var(--tan); }
 .card h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; }
 .card > p { margin: 0 0 16px; color: var(--mut); font-size: 14px; }
 .folder { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.folder[hidden] { display: none; }
 .folder:first-of-type { border-top: 0; }
 .folder > label:first-child { grid-column: 1 / 3; font-weight: 700; }
 .folder .detail { grid-row: 2; align-self: center; }
@@ -67,12 +68,12 @@ body:not(.playing) #game { display: none; }
 <header>
 <span class="kicker">Web client</span>
 <h1>Generals <em>Online</em></h1>
-<p class="note">This is a test build for testers who own the game. It reads your own Zero Hour and Generals folders in the browser, and nothing is uploaded.</p>
+<p class="note">This is a test build for testers who own the game. It reads your own Zero Hour folder in the browser, and nothing is uploaded.</p>
 </header>
 <p id="status" role="status" aria-live="polite"></p>
 <section class="card" aria-labelledby="folders-title">
-<h2 id="folders-title">1. Game folders</h2>
-<p>The game reads the folders in place. Chrome asks to upload the files, but they stay on this computer.</p>
+<h2 id="folders-title">1. Game folder</h2>
+<p>The game reads the folder in place. Chrome asks to upload the files, but they stay on this computer.</p>
 <div class="folder">
 <label for="zerohour">Zero Hour folder</label>
 <span class="badge" id="zerohour-badge" data-state="missing">Missing</span>
@@ -80,7 +81,7 @@ body:not(.playing) #game { display: none; }
 <label class="btn" for="zerohour" aria-hidden="true">Choose folder</label>
 <p class="detail" id="zerohour-detail">No folder chosen.</p>
 </div>
-<div class="folder">
+<div class="folder" id="generals-row" hidden>
 <label for="generals">Generals folder</label>
 <span class="badge" id="generals-badge" data-state="missing">Missing</span>
 <input type="file" id="generals" class="vh" webkitdirectory>
@@ -90,11 +91,11 @@ body:not(.playing) #game { display: none; }
 </section>
 <section class="card" aria-labelledby="play-title">
 <h2 id="play-title">2. Play</h2>
-<p>Play starts the game from the chosen folders. Import keeps a copy in the browser storage, so later visits can play without choosing the folders again.</p>
+<p>Play starts the game from the chosen folder. Import keeps a copy in the browser storage, so later visits can play without choosing the folder again.</p>
 <div class="actions">
 <button id="play" class="primary" disabled>Play</button>
 <button id="import">Import</button>
-<p class="hint">Import copies both folders into browser storage and needs up to 2.6 GB of free space.</p>
+<p class="hint">Import copies the game into browser storage and needs up to 2.6 GB of free space.</p>
 </div>
 <div class="replay">
 <label for="replay">Watch a Zero Hour replay</label>
@@ -166,8 +167,21 @@ function filesOf(input) {
 	return Array.from(input.files, (file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file }));
 }
 
+function pathsOf(id) {
+	return filesOf(document.getElementById(id)).map((entry) => entry.path);
+}
+
 function foldersPicked() {
-	return document.getElementById('zerohour').files.length > 0 && document.getElementById('generals').files.length > 0;
+	return document.getElementById('zerohour').files.length > 0;
+}
+
+// The Generals row shows only for a Zero Hour folder without Generals in it, such as an install from the discs.
+function showGenerals() {
+	const zeroHour = pathsOf('zerohour');
+	document.getElementById('generals-row').hidden = !PickedFolders.needsGenerals(zeroHour, []);
+	if (PickedFolders.hasGenerals(zeroHour)) {
+		document.getElementById('zerohour-detail').textContent += ', Generals included';
+	}
 }
 
 function pickedFiles() {
@@ -177,8 +191,7 @@ function pickedFiles() {
 let packServed = false;
 
 function checkPicked() {
-	const paths = (id) => filesOf(document.getElementById(id)).map((entry) => entry.path);
-	return PickedFolders.checkFolders(paths('zerohour'), paths('generals'), packServed);
+	return PickedFolders.checkFolders(pathsOf('zerohour'), pathsOf('generals'), packServed);
 }
 
 let pickedError = '';
@@ -224,7 +237,7 @@ function pickedFilesModule(files) {
 	};
 }
 
-function importFolder(input, target, keep) {
+function importFolder(input, target) {
 	return new Promise((resolve, reject) => {
 		const worker = new Worker('import-worker.js');
 		worker.onmessage = (event) => {
@@ -239,7 +252,7 @@ function importFolder(input, target, keep) {
 			worker.terminate();
 			reject(new Error(event.message));
 		};
-		worker.postMessage({ target, keep, files: filesOf(input) });
+		worker.postMessage({ target, files: filesOf(input) });
 	});
 }
 
@@ -276,13 +289,17 @@ async function showImportState() {
 	const check = ++stateCheck;
 	let ready = false;
 	let message = '';
-	if (foldersPicked()) {
+	let kind = 'info';
+	if (PickedFolders.needsGenerals(pathsOf('zerohour'), pathsOf('generals'))) {
+		message = 'This Zero Hour folder holds no ZH_Generals folder with the Generals files, so choose the Generals folder too.';
+	} else if (foldersPicked()) {
 		const folders = checkPicked();
 		ready = folders.errors.length === 0;
+		kind = ready ? 'info' : 'error';
 		message = folders.errors.join(' ');
 	} else {
 		ready = await hasImport();
-		message = ready ? '' : 'Choose the game folders, or import them, before you play.';
+		message = ready ? '' : 'Choose the Zero Hour folder before you play.';
 	}
 	// The folders can change while the storage answers, and the newer check shows its own result.
 	if (busy || check !== stateCheck) {
@@ -290,12 +307,14 @@ async function showImportState() {
 	}
 	gameButtons.forEach((button) => button.disabled = !ready);
 	document.getElementById('import').disabled = foldersPicked() && !ready;
-	setStatus(message, foldersPicked() && !ready ? 'error' : 'info');
+	setStatus(message, kind);
 }
 
 for (const id of ['zerohour', 'generals']) {
 	document.getElementById(id).onchange = () => {
-		showFolder(id);
+		showFolder('zerohour');
+		showFolder('generals');
+		showGenerals();
 		showImportState();
 	};
 }
@@ -340,8 +359,8 @@ async function savePacks(packs) {
 document.getElementById('import').onclick = async () => {
 	const zeroHour = document.getElementById('zerohour');
 	const generals = document.getElementById('generals');
-	if (zeroHour.files.length === 0 || generals.files.length === 0) {
-		setStatus('Choose the Zero Hour folder and the Generals folder first.', 'error');
+	if (zeroHour.files.length === 0) {
+		setStatus('Choose the Zero Hour folder first.', 'error');
 		return;
 	}
 	if (checkPicked().errors.length > 0) {
@@ -356,7 +375,10 @@ document.getElementById('import').onclick = async () => {
 				throw error;
 			}
 		});
-		const skipped = (await importFolder(zeroHour, ['game'], 'ZH_Generals')).concat(await importFolder(generals, ['game', 'ZH_Generals'], null));
+		const skipped = await importFolder(zeroHour, ['game']);
+		if (!PickedFolders.hasGenerals(pathsOf('zerohour'))) {
+			skipped.push(...await importFolder(generals, ['game', 'ZH_Generals']));
+		}
 		await root.getFileHandle(importMarker, { create: true });
 		setStatus('Import finished.');
 		if (skipped.length > 0) {
@@ -534,7 +556,7 @@ async function startFromAddress() {
 		pendingReplay = watch;
 		setBusy(false);
 		await showImportState();
-		setStatus('Choose the game folders, then press Play to watch the linked replay.');
+		setStatus('Choose the Zero Hour folder, then press Play to watch the linked replay.');
 		return;
 	}
 	watch();
