@@ -115,13 +115,11 @@ body:not(.playing) #game { display: none; }
 <script>
 const status = document.getElementById('status');
 
-// The status area shows an error in red and anything else as information.
 function setStatus(text, kind) {
 	status.textContent = text;
 	status.dataset.kind = kind || 'info';
 }
 
-// The folder cards show the name and the file count of each picked folder.
 function showFolder(id) {
 	const files = document.getElementById(id).files;
 	const ready = files.length > 0;
