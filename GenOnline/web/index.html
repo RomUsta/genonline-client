@@ -358,8 +358,12 @@ async function startFromAddress() {
 		status.textContent = 'Loading the replay from ' + url + '.';
 		watchReplay(replayName(url), fetchReplay(url));
 	};
+	// A click on Play during the storage check would start a second game next to the replay.
+	setBusy(true);
 	if (!(await hasImport())) {
 		pendingReplay = watch;
+		setBusy(false);
+		await showImportState();
 		status.textContent = 'Choose the game folders, then press Play to watch the linked replay.';
 		return;
 	}
