@@ -18,7 +18,6 @@
 		return path.split('/').slice(1).join('/').replace(/^zh_generals\//i, 'ZH_Generals/');
 	}
 
-	// The Generals inside the Zero Hour folder wins over a separate one, and a leftover folder without the game gives way to it.
 	// Names that differ only in case keep the first file, because a Windows folder never holds both.
 	function mapPicked(zeroHour, generals) {
 		if (hasGenerals(zeroHour.map((entry) => entry.path))) {
@@ -81,7 +80,6 @@
 		return hasPath(zeroHour, NESTED_GENERALS + MARKERS.generals);
 	}
 
-	// The result is true when the Zero Hour folder is right but the tester still has to choose a Generals folder.
 	function needsGenerals(zeroHour, generals) {
 		return generals.length === 0 && hasPath(zeroHour, MARKERS.zerohour) && !hasGenerals(zeroHour);
 	}
@@ -92,7 +90,6 @@
 		return hit ? hit.split('/')[0] : null;
 	}
 
-	// The Generals folder counts only when it was picked and the Zero Hour folder does not hold the game already.
 	function checkFolders(zeroHour, generals, packServed) {
 		const errors = [];
 		const picked = { zerohour: zeroHour, generals };

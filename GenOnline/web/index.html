@@ -173,7 +173,6 @@ function foldersPicked() {
 	return document.getElementById('zerohour').files.length > 0;
 }
 
-// The Generals row shows only for a Zero Hour folder without Generals in it, such as an install from the discs.
 function showGenerals() {
 	const zeroHour = pathsOf('zerohour');
 	document.getElementById('generals-row').hidden = !PickedFolders.needsGenerals(zeroHour, []);
