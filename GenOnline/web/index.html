@@ -274,7 +274,7 @@ async function start(args, files) {
 			await savePacks(packs);
 		}
 	} catch (error) {
-		busy = false;
+		setBusy(false);
 		await showImportState();
 		status.textContent = 'Loading the data pack failed: ' + error.message + '. Press Play to try again.';
 		return;

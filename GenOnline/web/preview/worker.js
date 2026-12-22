@@ -17,7 +17,7 @@ const TYPES = {
 	rep: 'application/octet-stream',
 };
 
-// The same replay storage serve.py relays, since it sends no cross-origin headers of its own.
+// serve.py relays the same replay storage, which sends no cross-origin headers of its own.
 const REPLAY_HOSTS = new Set(['genonline-matchdata-live.s3.de.io.cloud.ovh.net']);
 
 // A release folder never changes once uploaded, while pull request folders and latest/ change with each upload.
