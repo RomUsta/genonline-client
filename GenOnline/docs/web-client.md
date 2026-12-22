@@ -42,7 +42,8 @@ it the game shows the retail menus, and a release-tagged build exits.
    checks that the Zero Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped
    pair, an empty folder or a parent folder. Play and Import stay off until the check passes. A missing data pack only
    warns. File names are matched without regard to case.
-2. Press Play to start the game. Chosen folders are read again on each visit, so choose them again after a reload.
+2. Press Play to start the game. It draws at the size that the browser window has at that moment, and a later resize
+   scales the picture. Chosen folders are read again on each visit, so choose them again after a reload.
    Import instead copies the folders into the browser storage, about 2.6 GB, and later visits can press Play without
    choosing them. Import again after the game files change. Folders chosen on a visit take the place of the copy.
    Play and the replay picker stay off until both folders are chosen or an import finishes.

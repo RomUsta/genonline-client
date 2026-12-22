@@ -234,7 +234,8 @@ function start(args, files) {
 	window.Module = {
 		pickedFiles: files ? pickedFilesModule(files) : undefined,
 		canvas: document.getElementById('canvas'),
-		arguments: args,
+		// A fullscreen game asks the browser for fullscreen after the click on Play and then draws at another size than its canvas.
+		arguments: ['-win', '-xres', String(Math.max(window.innerWidth, 800)), '-yres', String(Math.max(window.innerHeight, 600)), ...args],
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
 		printErr: (text) => {
 			lastError = text;
