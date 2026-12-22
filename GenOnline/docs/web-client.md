@@ -52,14 +52,18 @@ pack holds the fonts, so without it the game shows no text, and a release-tagged
    Play and the replay picker stay off until the game is chosen or an import finishes.
 3. To watch a replay, pick a `.rep` file with "Watch a Zero Hour replay". The page saves it in the replays folder of the
    game and starts it.
-4. The game runs once per page. Reload the page to start it again.
+4. To play with the [community patch](https://github.com/TheSuperHackers/GeneralsGamePatch2/releases), choose a release
+   under "Community patch". Play downloads it once, checks its digest and keeps it in the browser storage. The Generals
+   Online data pack wins over it. The page leaves out a patch archive of the picked folder when a release is chosen. An
+   imported copy keeps its own patch archive, which wins over the chosen release.
+5. The game runs once per page. Reload the page to start it again.
 
 A replay address in the page address starts that replay directly, for example
 `http://localhost:8000/?replay=https://genonline-matchdata-live.s3.de.io.cloud.ovh.net/replays/<date>/<match>/<player>/<file>.rep`.
 The page saves it in the replays folder like a picked file. Without an imported copy the page waits for the folders and
 Play. `serve.py` fetches replays from the Generals Online match
 data storage for the page, because that storage sends no cross-origin headers. A replay address on the page's own server
-also works. Other sites are refused.
+also works. Other sites are refused. `serve.py` fetches the community patch from GitHub for the same reason.
 
 Command line arguments go in the address as `arg` entries, for example
 `http://localhost:8000/?arg=-quickstart` or `?arg=-headless&arg=-replay&arg=match.rep`.

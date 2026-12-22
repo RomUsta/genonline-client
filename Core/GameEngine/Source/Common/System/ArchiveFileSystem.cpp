@@ -49,6 +49,7 @@
 #if defined(GENONLINE)
 #include <algorithm>
 #include <cctype>
+#include <stdlib.h>
 #include <vector>
 #include <set>
 #include <string>
@@ -700,8 +701,12 @@ static Bool hasArchiveExtension(const std::string& path)
 
 void ArchiveFileSystem::mountDataPacks(const std::vector<std::string>* include)
 {
-	const std::vector<std::string> baseline(1, getBaselineDataPackPath());
-	const std::vector<std::string>& entries = include != nullptr ? *include : baseline;
+	std::vector<std::string> entries = include != nullptr ? *include : std::vector<std::string>(1, getBaselineDataPackPath());
+#if defined(__EMSCRIPTEN__)
+	// GenOnline @feature arcticdolphin 22/12/2026 The web page names the community patch the tester chose, and every other data pack wins over it.
+	if (const char* communityPatch = getenv("GENONLINE_COMMUNITY_PATCH"))
+		entries.push_back(communityPatch);
+#endif
 	const std::string executableFolder = getExecutableFolder();
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "Data packs: %d entries%s", static_cast<int>(entries.size()), include != nullptr ? "" : ", the baseline");
 

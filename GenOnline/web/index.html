@@ -50,6 +50,11 @@ input:focus-visible + .btn { outline: 2px solid var(--sand); outline-offset: 3px
 :focus-visible { outline: 2px solid var(--sand); outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .actions .hint { flex: 1 1 260px; margin: 0; font-size: 14px; color: var(--mut); }
+select { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); color: var(--txt); font: 15px/1 var(--ui); }
+select:disabled { color: var(--off); }
+.patch { margin-bottom: 20px; }
+.patch label { display: block; margin-bottom: 8px; font-weight: 700; }
+.patch p { margin: 8px 0 0; font-size: 14px; color: var(--mut); }
 .replay { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .replay > label:first-child { font-weight: 700; }
 .replay .row { display: flex; align-items: center; gap: 16px; }
@@ -92,6 +97,11 @@ body:not(.playing) #game { display: none; }
 <section class="card" aria-labelledby="play-title">
 <h2 id="play-title">2. Play</h2>
 <p>Play starts the game from the chosen folder. Import keeps a copy in the browser storage, so later visits can play without choosing the folder again.</p>
+<div class="patch">
+<label for="patch">Community patch</label>
+<select id="patch"><option value="">As in the game folder</option></select>
+<p id="patch-detail">Play downloads the chosen release of the GeneralsGamePatch2 project from GitHub once.</p>
+</div>
 <div class="actions">
 <button id="play" class="primary" disabled>Play</button>
 <button id="import">Import</button>
@@ -112,6 +122,7 @@ body:not(.playing) #game { display: none; }
 <canvas id="screen" width="1024" height="768"></canvas>
 </div>
 <script src="picked-folders.js"></script>
+<script src="community-patch.js"></script>
 <script>
 const status = document.getElementById('status');
 
@@ -392,18 +403,51 @@ document.getElementById('import').onclick = async () => {
 	setBusy(false);
 };
 
+const patchSelect = document.getElementById('patch');
+let patchReleases = [];
+
+async function showPatches() {
+	try {
+		patchReleases = await CommunityPatch.list();
+	} catch (error) {
+		document.getElementById('patch-detail').textContent = 'The releases of the community patch did not load: ' + error.message + '.';
+		return;
+	}
+	for (const release of patchReleases) {
+		patchSelect.add(new Option(release.tag + (release.prerelease ? ' (prerelease)' : ''), release.tag));
+	}
+}
+
 async function start(args, files) {
+	patchSelect.disabled = true;
+	let patch;
+	const release = patchReleases.find((entry) => entry.tag === patchSelect.value);
+	if (release) {
+		setStatus('Loading the community patch ' + release.tag + '.');
+		try {
+			patch = await CommunityPatch.install(release);
+		} catch (error) {
+			setBusy(false);
+			patchSelect.disabled = false;
+			await showImportState();
+			setStatus('Loading the community patch failed: ' + error.message + '.', 'error');
+			return;
+		}
+	}
 	let picked;
 	setStatus('Loading the data pack of this build.');
 	try {
 		const packs = await servedPacks();
 		if (files) {
-			picked = pickedFilesModule(PickedFolders.overlay(files, packs));
+			// An installed patch ranks above the data packs, so it would hide the chosen release.
+			const used = files.filter((entry) => !patch || !CommunityPatch.INSTALLED.test(entry.path));
+			picked = pickedFilesModule(PickedFolders.overlay(used, packs));
 		} else if (packs.length > 0) {
 			await savePacks(packs);
 		}
 	} catch (error) {
 		setBusy(false);
+		patchSelect.disabled = false;
 		await showImportState();
 		setStatus('Loading the data pack failed: ' + error.message + '. Press Play to try again.', 'error');
 		return;
@@ -418,7 +462,12 @@ async function start(args, files) {
 		canvas: document.getElementById('canvas'),
 		// A fullscreen game asks the browser for fullscreen after the click on Play and then draws at another size than its canvas.
 		arguments: ['-win', '-xres', String(Math.max(window.innerWidth, 800)), '-yres', String(Math.max(window.innerHeight, 600)), ...args],
-		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
+		preRun: [() => {
+			ENV.GENONLINE_PRESENT_CHANNEL = presentChannel;
+			if (patch) {
+				ENV.GENONLINE_COMMUNITY_PATCH = patch;
+			}
+		}],
 		printErr: (text) => {
 			lastError = text;
 			console.error(text);
@@ -559,6 +608,7 @@ async function startFromAddress() {
 	watch();
 }
 
+showPatches();
 startFromAddress();
 </script>
 </body>

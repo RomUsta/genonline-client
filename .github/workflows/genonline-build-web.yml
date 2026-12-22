@@ -40,7 +40,7 @@ jobs:
           filter: tree:0
 
       - name: Test Web Page Scripts
-        run: node --test GenOnline/web/picked-folders.test.js GenOnline/web/preview/worker.test.mjs
+        run: node --test GenOnline/web/picked-folders.test.js GenOnline/web/community-patch.test.js GenOnline/web/preview/worker.test.mjs
 
       # The host tools of the cross-compiled ports and the bgfx shader compiler build natively, and bgfx needs the X11 and OpenGL headers on Linux.
       - name: Install Build Tools
@@ -150,7 +150,7 @@ jobs:
           python3 GenOnline/tools/pack_genonline_data.py zerohour "$compat" "$stage/data"
           (cd "$stage/data" && printf '%s\n' ./*.gpk | sed 's|^\./||' > packs.txt)
           cp -p "$out"/genonline_zerohour.js "$out"/genonline_zerohour.wasm "$stage/"
-          for file in index.html import-worker.js picked-folders.js picked-reader.js audio-worklet.js serve.py; do
+          for file in index.html import-worker.js picked-folders.js community-patch.js picked-reader.js audio-worklet.js serve.py; do
             if [[ -f "$out/$file" ]]; then
               cp -p "$out/$file" "$stage/"
             fi

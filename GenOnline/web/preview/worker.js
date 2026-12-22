@@ -28,6 +28,33 @@ function answer(status, text) {
 	return new Response(text, { status, headers: { ...ISOLATION, 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
+// GitHub sends the community patch without cross-origin headers, first as a redirect to its file storage.
+const PATCH_RELEASES = 'https://github.com/TheSuperHackers/GeneralsGamePatch2/releases/download/';
+const PATCH_FILES = 'release-assets.githubusercontent.com';
+const PATCH_NAME = /^\w[\w.-]*$/;
+
+async function relayPatch(tag, name) {
+	if (!PATCH_NAME.test(tag) || !PATCH_NAME.test(name) || !name.endsWith('.zip')) {
+		return answer(400, 'The community patch release is not valid.');
+	}
+	const release = await fetch(PATCH_RELEASES + tag + '/' + name, { redirect: 'manual' });
+	const location = release.headers.get('Location');
+	if (release.status !== 302 || location === null) {
+		return answer(release.status === 404 ? 404 : 502, 'GitHub answered ' + release.status + '.');
+	}
+	const source = new URL(location);
+	if (source.protocol !== 'https:' || source.hostname !== PATCH_FILES) {
+		return answer(502, 'GitHub sent the release to an unknown host.');
+	}
+	const response = await fetch(source, { redirect: 'manual' });
+	if (!response.ok) {
+		return answer(502, 'GitHub answered ' + response.status + '.');
+	}
+	return new Response(response.body, {
+		headers: { ...ISOLATION, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'public, max-age=3600' },
+	});
+}
+
 async function relayReplay(address) {
 	let source;
 	try {
@@ -60,6 +87,9 @@ export default {
 		// The page asks for replay?url= next to itself, as it does from serve.py.
 		if (key.endsWith('/replay') || key === 'replay') {
 			return relayReplay(url.searchParams.get('url') || '');
+		}
+		if (key.endsWith('/patch') || key === 'patch') {
+			return relayPatch(url.searchParams.get('tag') || '', url.searchParams.get('name') || '');
 		}
 		// A folder address without its slash would load the page scripts from the folder above.
 		const last = key.split('/').pop();
