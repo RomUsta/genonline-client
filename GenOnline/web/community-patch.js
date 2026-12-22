@@ -5,7 +5,7 @@
 	// A patch that the player installed is this archive at the top of the game folder.
 	const INSTALLED = /^game\/[^/]*CommunityPatch[^/]*\.big$/i;
 
-	// The releases keep the order of GitHub with the newest first, and one without a digest is left out because its download cannot be checked.
+	// A release without a digest is left out because its download cannot be checked.
 	function releasesFrom(list) {
 		const releases = [];
 		for (const release of list) {
@@ -76,7 +76,7 @@
 	}
 
 	// GitHub sends the release files without cross-origin headers, so the server of the page fetches them.
-	// The browser storage keeps the archive, and the name with the digest makes a replaced release download again.
+	// The name carries the digest, so a replaced release downloads again.
 	async function install(release) {
 		const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('community-patch', { create: true });
 		const name = release.tag + '-' + release.sha256.slice(0, 12) + '.big';

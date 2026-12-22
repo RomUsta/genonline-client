@@ -34,7 +34,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class PatchRedirect(urllib.request.HTTPRedirectHandler):
-    # GitHub sends a release download on to its file storage, and any other target fails.
+    # GitHub sends a release download on to its file storage.
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not newurl.startswith(PATCH_FILES):
             return None
