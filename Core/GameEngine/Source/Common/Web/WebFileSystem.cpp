@@ -19,7 +19,12 @@ bool WebMountGameFiles()
 	mkdir("/opfs/home", 0777);
 	setenv("HOME", "/opfs/home", 1);
 	// Folders picked on this visit are read in place and take the place of an imported copy.
-	const char *game = WebMountPickedFiles("/picked") ? "/picked/game" : "/opfs/game";
+	const WebPickedMount picked = WebMountPickedFiles("/picked");
+	if (picked == WebPickedMount::Failed)
+	{
+		return false;
+	}
+	const char *game = picked == WebPickedMount::Mounted ? "/picked/game" : "/opfs/game";
 	// WasmFS leaves out the name of a folder mounted at the root, so the working folder reads back as //game and needs /game to exist.
 	symlink(game, "/game");
 	if (chdir("/game") != 0)

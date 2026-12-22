@@ -5,11 +5,12 @@ const { usableParts, mapPicked, checkFolders, probeEntries } = require('./picked
 const list = (...paths) => paths.map((path) => ({ path, file: { name: path } }));
 const names = (paths) => paths.map((entry) => entry.path);
 
-test('usableParts refuses empty, dot and backslash names', () => {
+test('usableParts refuses empty, dot, backslash and line break names', () => {
 	assert.ok(usableParts(['game', 'Data', 'a.ini']));
 	assert.ok(!usableParts(['game', '', 'a.ini']));
 	assert.ok(!usableParts(['game', '..', 'a.ini']));
 	assert.ok(!usableParts(['game', 'a\\b']));
+	assert.ok(!usableParts(['game', 'a\nb']));
 });
 
 test('mapPicked places Zero Hour at game and Generals below it', () => {

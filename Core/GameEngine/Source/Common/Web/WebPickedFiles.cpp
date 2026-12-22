@@ -30,7 +30,7 @@ namespace
 // picked-reader.js reads the fields of the request by their word index.
 struct ReadRequest
 {
-	volatile int32_t state; // 0 idle, 1 asked, 2 answered
+	volatile int32_t state; // 0 idle, 1 asked, 2 answered, 3 the reader is gone
 	uint32_t file;
 	uint32_t offsetLow;
 	uint32_t offsetHigh;
@@ -51,14 +51,22 @@ ssize_t readPicked(uint32_t file, uint8_t *buffer, size_t length, off_t offset)
 	g_request.offsetHigh = uint32_t(uint64_t(offset) >> 32);
 	g_request.length = uint32_t(length);
 	g_request.buffer = uint32_t(uintptr_t(buffer));
-	__atomic_store_n(&g_request.state, 1, __ATOMIC_SEQ_CST);
+	int32_t expected = 0;
+	if (!__atomic_compare_exchange_n(&g_request.state, &expected, 1, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+	{
+		return -EIO;
+	}
 	emscripten_futex_wake(&g_request.state, 1);
 	while (__atomic_load_n(&g_request.state, __ATOMIC_SEQ_CST) == 1)
 	{
 		emscripten_futex_wait(&g_request.state, 1, INFINITY);
 	}
 	const int32_t result = g_request.result;
-	__atomic_store_n(&g_request.state, 0, __ATOMIC_SEQ_CST);
+	expected = 2;
+	if (!__atomic_compare_exchange_n(&g_request.state, &expected, 0, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+	{
+		return -EIO;
+	}
 	return result;
 }
 
@@ -184,12 +192,12 @@ bool makeParents(const std::string &path)
 
 } // namespace
 
-bool WebMountPickedFiles(const char *mountPoint)
+WebPickedMount WebMountPickedFiles(const char *mountPoint)
 {
 	char *list = attachPickedFiles(&g_request);
 	if (list == nullptr)
 	{
-		return false;
+		return WebPickedMount::NotPicked;
 	}
 	auto owned = std::make_unique<PickedBackend>();
 	PickedBackend *picked = owned.get();
@@ -199,8 +207,9 @@ bool WebMountPickedFiles(const char *mountPoint)
 	{
 		fprintf(stderr, "The picked folders cannot be mounted at %s\n", mountPoint);
 		free(list);
-		return false;
+		return WebPickedMount::Failed;
 	}
+	WebPickedMount result = WebPickedMount::Mounted;
 	uint32_t index = 0;
 	for (char *line = list; *line != '\0'; ++index)
 	{
@@ -226,6 +235,7 @@ bool WebMountPickedFiles(const char *mountPoint)
 			else
 			{
 				fprintf(stderr, "The picked file %s cannot be mounted\n", path.c_str());
+				result = WebPickedMount::Failed;
 			}
 		}
 		if (end == nullptr)
@@ -235,5 +245,5 @@ bool WebMountPickedFiles(const char *mountPoint)
 		line = end + 1;
 	}
 	free(list);
-	return true;
+	return result;
 }

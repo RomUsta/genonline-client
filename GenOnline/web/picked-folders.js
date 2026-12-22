@@ -7,8 +7,9 @@
 	const DATA_PACK = /^data\/genonline_zerohour@[^/]+\.gpk$/i;
 
 	// Chrome reports a backslash in a file name as a slash, so such a name arrives with an empty folder name.
+	// The game gets the files as a list of lines, so a name with a line break would shift every file after it.
 	function usableParts(parts) {
-		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
+		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\\n]/.test(part));
 	}
 
 	// The folders take the layout of the import, Zero Hour at game and Generals at game/ZH_Generals.

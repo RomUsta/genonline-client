@@ -89,16 +89,13 @@ function pickedFilesModule(files) {
 				pickedError = event.data.error;
 				console.error(pickedError);
 			};
-			// A worker that cannot run leaves the game waiting, so its failure answers the pending read.
+			// State 3 stays, so the pending read and every later one fail instead of waiting for a dead worker.
 			reader.onerror = () => {
 				pickedError = 'The picked file reader failed to run.';
 				console.error(pickedError);
 				const words = new Int32Array(memory.buffer);
-				if (Atomics.load(words, (request >> 2)) === 1) {
-					Atomics.store(words, (request >> 2) + 6, -29);
-					Atomics.store(words, request >> 2, 2);
-					Atomics.notify(words, request >> 2);
-				}
+				Atomics.store(words, request >> 2, 3);
+				Atomics.notify(words, request >> 2);
 			};
 			reader.postMessage({ memory, request, files: files.map((entry) => entry.file), paths: files.map((entry) => entry.path) });
 			return files.map((entry) => entry.file.size + '\t' + entry.path).join('\n');
@@ -142,18 +139,22 @@ async function hasImport() {
 	}
 }
 
+let stateCheck = 0;
+
 async function showImportState() {
+	const check = ++stateCheck;
 	let ready = false;
 	let message = '';
 	if (foldersPicked()) {
-		const check = checkPicked();
-		ready = check.errors.length === 0;
-		message = check.errors.concat(check.warnings).join(' ');
+		const folders = checkPicked();
+		ready = folders.errors.length === 0;
+		message = folders.errors.concat(folders.warnings).join(' ');
 	} else {
 		ready = await hasImport();
 		message = ready ? '' : 'Choose the game folders, or import them, before you play.';
 	}
-	if (busy) {
+	// The folders can change while the storage answers, and the newer check shows its own result.
+	if (busy || check !== stateCheck) {
 		return;
 	}
 	gameButtons.forEach((button) => button.disabled = !ready);
@@ -217,15 +218,13 @@ document.getElementById('import').onclick = async () => {
 	busy = false;
 };
 
-function start(args) {
-	busy = true;
-	buttons.forEach((button) => button.disabled = true);
+function start(args, files) {
 	document.getElementById('setup').style.display = 'none';
 	fitGame();
 	window.addEventListener('resize', fitGame);
 	let lastError = '';
 	window.Module = {
-		pickedFiles: foldersPicked() ? pickedFilesModule(pickedFiles()) : undefined,
+		pickedFiles: files ? pickedFilesModule(files) : undefined,
 		canvas: document.getElementById('canvas'),
 		arguments: args,
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
@@ -246,9 +245,13 @@ function start(args) {
 
 // Play reads the first bytes of the key files, so a file that changed or lost access after the pick shows a message instead of a stalled game.
 async function startChecked(args) {
-	if (foldersPicked()) {
+	busy = true;
+	buttons.forEach((button) => button.disabled = true);
+	// The game gets the files that were checked, even when the folders change during the check.
+	const files = foldersPicked() ? pickedFiles() : null;
+	if (files) {
 		try {
-			for (const entry of PickedFolders.probeEntries(pickedFiles())) {
+			for (const entry of PickedFolders.probeEntries(files)) {
 				await entry.file.slice(0, 1).arrayBuffer();
 			}
 		} catch (error) {
@@ -258,7 +261,7 @@ async function startChecked(args) {
 			return;
 		}
 	}
-	start(args);
+	start(args, files);
 }
 
 // A replay address waits for Play when the page has neither picked nor imported folders yet.
@@ -266,9 +269,7 @@ let pendingReplay = null;
 
 document.getElementById('play').onclick = () => {
 	if (pendingReplay) {
-		const replay = pendingReplay;
-		pendingReplay = null;
-		replay();
+		pendingReplay();
 		return;
 	}
 	startChecked(new URLSearchParams(location.search).getAll('arg'));
@@ -281,6 +282,8 @@ async function watchReplay(name, data) {
 	try {
 		await saveReplay(name, await data);
 	} catch (error) {
+		// Play starts the game without a replay that does not load.
+		pendingReplay = null;
 		busy = false;
 		document.getElementById('import').disabled = false;
 		await showImportState();
