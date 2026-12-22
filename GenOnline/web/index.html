@@ -233,6 +233,8 @@ function start(args, files) {
 			console.error(text);
 		},
 		onExit: (code) => {
+			window.removeEventListener('resize', fitGame);
+			game.removeAttribute('style');
 			const reason = code !== 0 && (pickedError || lastError) ? ': ' + (pickedError || lastError) : '';
 			status.textContent = 'The game exited with code ' + code + reason + '. Reload the page to play again.';
 			document.getElementById('setup').style.display = '';
