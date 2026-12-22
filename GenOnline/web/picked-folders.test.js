@@ -39,17 +39,17 @@ const zh = ['INIZH.big', 'data/genonline_zerohour@1.2.3.gpk'];
 const gen = ['INI.big'];
 
 test('checkFolders accepts the right folders with the data pack', () => {
-	assert.deepStrictEqual(checkFolders(zh, gen), { errors: [], warnings: [] });
+	assert.deepStrictEqual(checkFolders(zh, gen), { errors: [] });
 });
 
 test('checkFolders matches file names case-insensitively', () => {
-	assert.deepStrictEqual(checkFolders(['inizh.BIG', 'Data/GenOnline_ZeroHour@1.gpk'], ['Ini.Big']), { errors: [], warnings: [] });
+	assert.deepStrictEqual(checkFolders(['inizh.BIG', 'Data/GenOnline_ZeroHour@1.gpk'], ['Ini.Big']), { errors: [] });
 });
 
-test('checkFolders warns without the data pack', () => {
-	const result = checkFolders(['INIZH.big'], gen);
-	assert.deepStrictEqual(result.errors, []);
-	assert.strictEqual(result.warnings.length, 1);
+test('checkFolders refuses a folder without the data pack', () => {
+	const { errors } = checkFolders(['INIZH.big'], gen);
+	assert.strictEqual(errors.length, 1);
+	assert.ok(errors[0].includes('holds the fonts'));
 });
 
 test('checkFolders reports swapped folders once', () => {

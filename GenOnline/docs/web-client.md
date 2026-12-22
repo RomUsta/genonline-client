@@ -34,14 +34,14 @@ them and listens on `127.0.0.1` only. A plain file server or opening `index.html
 
 ## Use it
 
-The Zero Hour folder needs the Generals Online data pack of the build, `data/genonline_zerohour@<version>.gpk`. Without
-it the game shows the retail menus, and a release-tagged build exits.
+The Zero Hour folder needs the Generals Online data pack of the build, `data/genonline_zerohour@<version>.gpk`. The
+pack holds the fonts, so without it the game shows no text, and a release-tagged build exits.
 
 1. Choose the Zero Hour folder and the Generals folder of the installed game. Chrome asks to upload the files, but
    nothing leaves the computer. The game reads the folders in place, so they can stay under Program Files. The page
    checks that the Zero Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped
-   pair, an empty folder or a parent folder. Play and Import stay off until the check passes. A missing data pack only
-   warns. File names are matched without regard to case.
+   pair, an empty folder or a parent folder. Play and Import stay off until the check passes. The Zero
+   Hour folder also needs the data pack. File names are matched without regard to case.
 2. Press Play to start the game. It draws at the size that the browser window has at that moment, and a later resize
    scales the picture. Chosen folders are read again on each visit, so choose them again after a reload.
    Import instead copies the folders into the browser storage, about 2.6 GB, and later visits can press Play without

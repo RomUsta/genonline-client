@@ -155,7 +155,7 @@ async function showImportState() {
 	if (foldersPicked()) {
 		const folders = checkPicked();
 		ready = folders.errors.length === 0;
-		message = folders.errors.concat(folders.warnings).join(' ');
+		message = folders.errors.join(' ');
 	} else {
 		ready = await hasImport();
 		message = ready ? '' : 'Choose the game folders, or import them, before you play.';
