@@ -71,13 +71,11 @@ function pickedFiles() {
 	return PickedFolders.mapPicked(filesOf(document.getElementById('zerohour')), filesOf(document.getElementById('generals'))).entries;
 }
 
-// Wrong folders block Play and Import, a missing data pack only warns.
 function checkPicked() {
 	const paths = (id) => filesOf(document.getElementById(id)).map((entry) => entry.path);
 	return PickedFolders.checkFolders(paths('zerohour'), paths('generals'));
 }
 
-// The page shows the last failure of the reader when the game exits.
 let pickedError = '';
 
 // The game calls attach as it mounts the picked folders, and picked-reader.js answers its reads.

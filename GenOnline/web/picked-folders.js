@@ -6,13 +6,11 @@
 	const NAMES = { zerohour: 'Zero Hour', generals: 'Generals' };
 	const DATA_PACK = /^data\/genonline_zerohour@[^/]+\.gpk$/i;
 
-	// Chrome reports a backslash in a file name as a slash, so such a name arrives with an empty folder name.
-	// The game gets the files as a list of lines, so a name with a line break would shift every file after it.
+	// An empty folder name is a backslash that Chrome reports as a slash, and a line break would split the list of lines that the game gets.
 	function usableParts(parts) {
 		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\\n]/.test(part));
 	}
 
-	// The folders take the layout of the import, Zero Hour at game and Generals at game/ZH_Generals.
 	// Names that differ only in case keep the first file, because a Windows folder never holds both.
 	function mapPicked(zeroHour, generals) {
 		zeroHour = zeroHour.filter(({ path }) => !path.toLowerCase().startsWith('zh_generals/'));
@@ -48,7 +46,6 @@
 		return hit ? hit.split('/')[0] : null;
 	}
 
-	// The paths are relative to each picked folder, and only an error blocks Play.
 	function checkFolders(zeroHour, generals) {
 		const errors = [];
 		const warnings = [];

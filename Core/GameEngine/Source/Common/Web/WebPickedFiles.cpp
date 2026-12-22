@@ -42,7 +42,7 @@ struct ReadRequest
 alignas(8) ReadRequest g_request;
 std::mutex g_requestMutex;
 
-// The reader worker holds the File objects and reads the slice straight into the game memory, one request at a time.
+// The reader worker answers only one request at a time.
 ssize_t readPicked(uint32_t file, uint8_t *buffer, size_t length, off_t offset)
 {
 	std::lock_guard<std::mutex> lock(g_requestMutex);
