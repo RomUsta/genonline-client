@@ -219,8 +219,10 @@ document.getElementById('import').onclick = async () => {
 		}
 		buttons.forEach((button) => button.disabled = false);
 	} catch (error) {
-		status.textContent = 'Import failed: ' + error.message + '. Import again before you play.';
-		document.getElementById('import').disabled = false;
+		setBusy(false);
+		await showImportState();
+		status.textContent = 'Import failed: ' + error.message + '.';
+		return;
 	}
 	setBusy(false);
 };
@@ -255,7 +257,12 @@ function start(args, files) {
 // Play reads the first bytes of the key files, so a file that changed or lost access after the pick shows a message instead of a stalled game.
 async function startChecked(args) {
 	setBusy(true);
-	// The game gets the files that were checked, even when the folders change during the check.
+	// A linked replay starts on its own, so the folders can change after the last check.
+	if (foldersPicked() && checkPicked().errors.length > 0) {
+		setBusy(false);
+		showImportState();
+		return;
+	}
 	const files = foldersPicked() ? pickedFiles() : null;
 	if (files) {
 		try {
