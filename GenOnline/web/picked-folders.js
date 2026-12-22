@@ -13,7 +13,7 @@
 		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\\n]/.test(part));
 	}
 
-	// The path of a picked file below its folder, with the nested Generals folder in the only spelling the game opens.
+	// The game opens the nested Generals folder only as ZH_Generals, so any other case of the name changes to it.
 	function relativePath(path) {
 		return path.split('/').slice(1).join('/').replace(/^zh_generals\//i, 'ZH_Generals/');
 	}
@@ -81,7 +81,7 @@
 		return hasPath(zeroHour, NESTED_GENERALS + MARKERS.generals);
 	}
 
-	// True when the Zero Hour folder is right but the tester still has to choose a Generals folder.
+	// The result is true when the Zero Hour folder is right but the tester still has to choose a Generals folder.
 	function needsGenerals(zeroHour, generals) {
 		return generals.length === 0 && hasPath(zeroHour, MARKERS.zerohour) && !hasGenerals(zeroHour);
 	}
