@@ -31,12 +31,18 @@ content_type() {
 	esac
 }
 
+# A tester can load the page during an upload, so each run uploads to its own folder and build.txt names it after the last file.
+build=$1/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+
 # serve.py runs the page locally and has no use on the preview site.
 mapfile -t files < <(cd "$folder" && find . -type f ! -name serve.py | sed 's|^\./||' | sort)
+for file in "${files[@]}"; do
+	echo "Uploading $build/$file"
+	aws s3 cp --only-show-errors --endpoint-url "$endpoint" --content-type "$(content_type "$file")" \
+		"$folder/$file" "s3://$bucket/$build/$file"
+done
 for prefix in "$@"; do
-	for file in "${files[@]}"; do
-		echo "Uploading $prefix/$file"
-		aws s3 cp --only-show-errors --endpoint-url "$endpoint" --content-type "$(content_type "$file")" \
-			"$folder/$file" "s3://$bucket/$prefix/$file"
-	done
+	echo "Switching $prefix/ to $build/"
+	printf '%s' "$build" | aws s3 cp --only-show-errors --endpoint-url "$endpoint" --content-type 'text/plain; charset=utf-8' \
+		- "s3://$bucket/$prefix/build.txt"
 done

@@ -7,8 +7,12 @@ with the cross-origin headers the game needs and relays replays from the match d
 | Folder | Uploaded by | Changes |
 | --- | --- | --- |
 | `pr/<number>/` | GenOnline CI, for pull requests from branches of this repository | with each push |
-| `v<version>/` | GenOnline Web Release, for each pushed `v` tag | never |
+| `v<version>/` | GenOnline Web Release, for each pushed `v` tag | when the release run is repeated |
 | `latest/` | GenOnline Web Release, for the newest tag without a `-` suffix | with each release |
+
+Each run uploads to a new folder inside, `<folder>/<run>-<attempt>/`. After the last file it writes that folder to
+`build.txt`, and the Worker redirects the address in the table to it. A tester keeps the files of one build during an
+upload, and a cancelled upload leaves the preview as it was. `latest/` holds only a `build.txt` that names the release.
 
 All folders share one site, so the game folders a tester imports there serve every preview. Pull requests from forks
 get no preview, because their CI runs without the repository secrets.

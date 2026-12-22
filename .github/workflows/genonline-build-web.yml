@@ -40,7 +40,7 @@ jobs:
           filter: tree:0
 
       - name: Test Web Page Scripts
-        run: node --test GenOnline/web/picked-folders.test.js
+        run: node --test GenOnline/web/picked-folders.test.js GenOnline/web/preview/worker.test.mjs
 
       # The host tools of the cross-compiled ports and the bgfx shader compiler build natively, and bgfx needs the X11 and OpenGL headers on Linux.
       - name: Install Build Tools

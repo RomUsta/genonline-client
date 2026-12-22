@@ -1,4 +1,4 @@
-// publish.sh uploads pull requests to pr/<number>/ and releases to <tag>/ and latest/.
+// publish.sh uploads each build to its own folder, and build.txt in pr/<number>/, <tag>/ and latest/ names the current one.
 
 // The game needs shared memory, which a browser allows only on a page served with these cross-origin headers.
 const ISOLATION = {
@@ -21,7 +21,7 @@ const TYPES = {
 // serve.py relays the same replay storage, which sends no cross-origin headers of its own.
 const REPLAY_HOSTS = new Set(['genonline-matchdata-live.s3.de.io.cloud.ovh.net']);
 
-// A release folder never changes once uploaded, while pull request folders and latest/ change with each upload.
+// The files of a release never change once uploaded, so a browser can keep them.
 const RELEASE = /^v\d{4}\.\d+\.\d+(-[0-9A-Za-z.-]+)?\//;
 
 function answer(status, text) {
@@ -67,6 +67,11 @@ export default {
 			return Response.redirect(url.origin + url.pathname + '/' + url.search, 301);
 		}
 		if (key.endsWith('/')) {
+			const build = await env.PREVIEWS.get(key + 'build.txt');
+			if (build !== null) {
+				const location = url.origin + '/' + (await build.text()) + '/' + url.search;
+				return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
+			}
 			key += 'index.html';
 		}
 		const object = await env.PREVIEWS.get(key);
