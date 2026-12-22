@@ -1,7 +1,7 @@
-// Reads the picked game files for the game in place, see WebPickedFiles.cpp. Only a worker can read a File synchronously.
+// WebPickedFiles.cpp reads the picked files through this worker because only a worker can read a File synchronously.
 const STATE = 0, FILE = 1, OFFSET_LOW = 2, OFFSET_HIGH = 3, LENGTH = 4, BUFFER = 5, RESULT = 6;
 const CHUNK = 16 * 1024 * 1024;
-// The WASI errno the game sees for a failed read.
+// The game sees this WASI errno for a failed read.
 const EIO = 29;
 
 onmessage = (event) => {

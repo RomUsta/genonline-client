@@ -1,6 +1,6 @@
-// Pure logic of the picked game folders, shared by index.html and its tests.
+// index.html and the tests share this logic, so it touches no page element.
 (function (root) {
-	// A top level archive that only the named game ships.
+	// Only the named game ships this top level archive.
 	const MARKERS = { zerohour: 'inizh.big', generals: 'ini.big' };
 	const SHOWN = { zerohour: 'INIZH.big', generals: 'INI.big' };
 	const NAMES = { zerohour: 'Zero Hour', generals: 'Generals' };
@@ -48,7 +48,7 @@
 		return hit ? hit.split('/')[0] : null;
 	}
 
-	// The paths are relative to each picked folder. An error blocks Play, a warning does not.
+	// The paths are relative to each picked folder, and only an error blocks Play.
 	function checkFolders(zeroHour, generals) {
 		const errors = [];
 		const warnings = [];
@@ -71,7 +71,7 @@
 				}
 			}
 		}
-		// A swap shows up twice, once per folder, so keep one message.
+		// A swap shows up once per folder, so only one of the two messages stays.
 		const unique = Array.from(new Set(errors));
 		if (unique.length === 0 && !zeroHour.some((path) => DATA_PACK.test(path))) {
 			warnings.push('The Zero Hour folder has no data/genonline_zerohour@<version>.gpk, so the game shows the retail menus.');
@@ -79,7 +79,7 @@
 		return { errors: unique, warnings };
 	}
 
-	// The files that Play reads first to learn early that a picked file can no longer be read.
+	// Play reads these files first to learn early that a picked file can no longer be read.
 	function probeEntries(entries) {
 		return entries.filter((entry) => /^game\/(zh_generals\/)?ini(zh)?\.big$/i.test(entry.path) || DATA_PACK.test(entry.path.replace(/^game\//i, '')));
 	}

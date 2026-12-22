@@ -1,6 +1,6 @@
 #pragma once
 
-// Mounts the game folders the player picked on the page at mountPoint and reads them in place.
+// This mounts the game folders the player picked on the page at mountPoint and reads them in place.
 // A failed mount does not fall back to an imported copy, because the tester chose the folders.
 enum class WebPickedMount
 {
