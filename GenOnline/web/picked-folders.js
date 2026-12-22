@@ -71,7 +71,7 @@
 		return hit ? hit.split('/')[0] : null;
 	}
 
-	function checkFolders(zeroHour, generals) {
+	function checkFolders(zeroHour, generals, packServed) {
 		const errors = [];
 		const picked = { zerohour: zeroHour, generals };
 		for (const kind of ['zerohour', 'generals']) {
@@ -94,7 +94,7 @@
 		}
 		// A swap shows up once per folder, so only one of the two messages stays.
 		const unique = Array.from(new Set(errors));
-		if (unique.length === 0 && !zeroHour.some((path) => DATA_PACK.test(path))) {
+		if (unique.length === 0 && !packServed && !zeroHour.some((path) => DATA_PACK.test(path))) {
 			unique.push('The Zero Hour folder has no data/genonline_zerohour@<version>.gpk. This Generals Online data pack holds the fonts, so the game shows no text without it.');
 		}
 		return { errors: unique };

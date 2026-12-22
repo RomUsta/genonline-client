@@ -63,6 +63,10 @@ test('checkFolders refuses a folder without the data pack', () => {
 	assert.ok(errors[0].includes('holds the fonts'));
 });
 
+test('checkFolders accepts a folder without the data pack when the page serves it', () => {
+	assert.deepStrictEqual(checkFolders(['INIZH.big'], gen, true), { errors: [] });
+});
+
 test('checkFolders reports swapped folders once', () => {
 	assert.deepStrictEqual(checkFolders(gen, zh).errors, ['The Zero Hour and Generals folders are swapped.']);
 });

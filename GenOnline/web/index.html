@@ -71,21 +71,26 @@ function pickedFiles() {
 	return PickedFolders.mapPicked(filesOf(document.getElementById('zerohour')), filesOf(document.getElementById('generals'))).entries;
 }
 
+let packServed = false;
+
 function checkPicked() {
 	const paths = (id) => filesOf(document.getElementById(id)).map((entry) => entry.path);
-	return PickedFolders.checkFolders(paths('zerohour'), paths('generals'));
+	return PickedFolders.checkFolders(paths('zerohour'), paths('generals'), packServed);
 }
 
 let pickedError = '';
 
 // A page served without packs, such as a local build, keeps the pack of the picked folder.
-async function servedPacks() {
+async function servedPackNames() {
 	const response = await fetch('data/packs.txt', { cache: 'no-cache' });
 	if (!response.ok) {
 		return [];
 	}
-	const names = (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
-	return Promise.all(names.map(async (name) => {
+	return (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
+}
+
+async function servedPacks() {
+	return Promise.all((await servedPackNames()).map(async (name) => {
 		const pack = await fetch('data/' + encodeURIComponent(name));
 		if (!pack.ok) {
 			throw new Error('the data pack ' + name + ' answered ' + pack.status);
@@ -393,6 +398,7 @@ async function fetchReplay(url) {
 
 async function startFromAddress() {
 	const address = new URLSearchParams(location.search).get('replay');
+	packServed = (await servedPackNames().catch(() => [])).length > 0;
 	await showImportState();
 	if (address === null || busy) {
 		return;

@@ -42,7 +42,8 @@ pack holds the fonts, so without it the game shows no text, and a release-tagged
    nothing leaves the computer. The game reads the folders in place, so they can stay under Program Files. The page
    checks that the Zero Hour folder holds `INIZH.big` and the Generals folder holds `INI.big`, and it names a swapped
    pair, an empty folder or a parent folder. Play and Import stay off until the check passes. The Zero
-   Hour folder also needs the data pack. File names are matched without regard to case.
+   Hour folder also needs the data pack, unless `data/packs.txt` next to the page names one that the page serves.
+   File names are matched without regard to case.
 2. Press Play to start the game. It draws at the size that the browser window has at that moment, and a later resize
    scales the picture. Chosen folders are read again on each visit, so choose them again after a reload.
    Import instead copies the folders into the browser storage, about 2.6 GB, and later visits can press Play without
