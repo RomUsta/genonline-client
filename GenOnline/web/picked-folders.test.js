@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { usableParts, mapPicked, overlay, hasGenerals, needsGenerals, checkFolders, probeEntries } = require('./picked-folders.js');
+const { usableParts, relativePath, mapPicked, overlay, hasGenerals, needsGenerals, checkFolders, probeEntries } = require('./picked-folders.js');
 
 const list = (...paths) => paths.map((path) => ({ path, file: { name: path } }));
 const names = (paths) => paths.map((entry) => entry.path);
@@ -11,6 +11,12 @@ test('usableParts refuses empty, dot, backslash and line break names', () => {
 	assert.ok(!usableParts(['game', '..', 'a.ini']));
 	assert.ok(!usableParts(['game', 'a\\b']));
 	assert.ok(!usableParts(['game', 'a\nb']));
+});
+
+test('relativePath drops the picked folder and spells the nested Generals folder as the game does', () => {
+	assert.strictEqual(relativePath('Zero Hour/zh_generals/INI.big'), 'ZH_Generals/INI.big');
+	assert.strictEqual(relativePath('Zero Hour/Data/zh_generals/a.ini'), 'Data/zh_generals/a.ini');
+	assert.strictEqual(relativePath('ZH_GENERALS/INI.big'), 'INI.big');
 });
 
 test('mapPicked places Zero Hour at game and Generals below it', () => {

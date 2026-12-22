@@ -13,6 +13,11 @@
 		return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !/[\\\n]/.test(part));
 	}
 
+	// The path of a picked file below its folder, with the nested Generals folder in the only spelling the game opens.
+	function relativePath(path) {
+		return path.split('/').slice(1).join('/').replace(/^zh_generals\//i, 'ZH_Generals/');
+	}
+
 	// The Generals inside the Zero Hour folder wins over a separate one, and a leftover folder without the game gives way to it.
 	// Names that differ only in case keep the first file, because a Windows folder never holds both.
 	function mapPicked(zeroHour, generals) {
@@ -123,7 +128,7 @@
 		return entries.filter((entry) => /^game\/(zh_generals\/)?ini(zh)?\.big$/i.test(entry.path) || DATA_PACK.test(entry.path.replace(/^game\//i, '')));
 	}
 
-	const api = { usableParts, mapPicked, overlay, hasGenerals, needsGenerals, checkFolders, probeEntries };
+	const api = { usableParts, relativePath, mapPicked, overlay, hasGenerals, needsGenerals, checkFolders, probeEntries };
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = api;
 	} else {

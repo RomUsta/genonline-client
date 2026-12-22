@@ -162,7 +162,7 @@ new BroadcastChannel(presentChannel).onmessage = (event) => {
 };
 
 function filesOf(input) {
-	return Array.from(input.files, (file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file }));
+	return Array.from(input.files, (file) => ({ path: PickedFolders.relativePath(file.webkitRelativePath), file }));
 }
 
 function pathsOf(id) {
