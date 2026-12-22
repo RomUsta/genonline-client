@@ -75,10 +75,9 @@
 		return releasesFrom(await response.json());
 	}
 
-	// GitHub sends the release files without cross-origin headers, so the server of the page fetches them.
-	// The name carries the digest, so a replaced release downloads again.
 	async function install(release) {
 		const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('community-patch', { create: true });
+		// The name carries the digest, so a replaced release downloads again.
 		const name = release.tag + '-' + release.sha256.slice(0, 12) + '.big';
 		const path = '/opfs/community-patch/' + name;
 		const handle = await folder.getFileHandle(name, { create: true });
@@ -86,6 +85,7 @@
 		if ((await handle.getFile()).size > 0) {
 			return path;
 		}
+		// GitHub sends the release files without cross-origin headers, so the server of the page fetches them.
 		const response = await fetch('patch?tag=' + encodeURIComponent(release.tag) + '&name=' + encodeURIComponent(release.name));
 		if (!response.ok) {
 			throw new Error(response.statusText || 'the server answered ' + response.status);
