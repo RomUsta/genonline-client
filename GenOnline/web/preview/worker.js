@@ -1,4 +1,5 @@
 // publish.sh uploads pull requests to pr/<number>/ and releases to <tag>/ and latest/.
+
 // The game needs shared memory, which a browser allows only on a page served with these cross-origin headers.
 const ISOLATION = {
 	'Cross-Origin-Opener-Policy': 'same-origin',

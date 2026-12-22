@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Usage: publish.sh <folder> <prefix>...
+
 # The upload goes through the S3 API of R2 because a token that is limited to one bucket is refused by the REST API that Wrangler uses.
 set -euo pipefail
 
