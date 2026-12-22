@@ -440,7 +440,7 @@ async function start(args, files) {
 async function startChecked(args) {
 	setBusy(true);
 	// A linked replay starts on its own, so the folders can change after the last check.
-	if (foldersPicked() && checkPicked().errors.length > 0) {
+	if (PickedFolders.needsGenerals(pathsOf('zerohour'), pathsOf('generals')) || (foldersPicked() && checkPicked().errors.length > 0)) {
 		setBusy(false);
 		showImportState();
 		return;
