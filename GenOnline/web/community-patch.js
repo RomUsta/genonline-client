@@ -1,8 +1,8 @@
-// The releases of the community patch that the tester can play with, shared by index.html and its tests.
+// index.html and the tests share this list of the community patch releases.
 (function (root) {
 	const RELEASES = 'https://api.github.com/repos/TheSuperHackers/GeneralsGamePatch2/releases';
 	const NAME = /^\w[\w.-]*$/;
-	// The archive of a patch that the player installed at the top of the game folder.
+	// A patch that the player installed is this archive at the top of the game folder.
 	const INSTALLED = /^game\/[^/]*CommunityPatch[^/]*\.big$/i;
 
 	// The releases keep the order of GitHub with the newest first, and one without a digest is left out because its download cannot be checked.
