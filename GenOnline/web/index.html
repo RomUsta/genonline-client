@@ -253,8 +253,7 @@ async function start(args, files) {
 	if (files) {
 		status.textContent = 'Loading the data pack of this build.';
 		const packs = await servedPacks();
-		const paths = new Set(packs.map((pack) => pack.path));
-		picked = pickedFilesModule(files.filter((entry) => !paths.has(entry.path)).concat(packs));
+		picked = pickedFilesModule(PickedFolders.overlay(files, packs));
 	}
 	document.getElementById('setup').style.display = 'none';
 	fitGame();

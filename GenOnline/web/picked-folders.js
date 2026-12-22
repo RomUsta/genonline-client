@@ -36,6 +36,32 @@
 		return { entries: Array.from(seen.values()), skipped, duplicates };
 	}
 
+	// The extra files take the place of picked files with the same name and join the picked folders whatever their case.
+	// The game looks into the folder that matches its spelling first, so a data folder next to Data hides Data/Scripts.
+	function overlay(entries, extra) {
+		const folders = new Map();
+		for (const { path } of entries) {
+			for (let at = path.indexOf('/'); at !== -1; at = path.indexOf('/', at + 1)) {
+				const folder = path.slice(0, at);
+				if (!folders.has(folder.toLowerCase())) {
+					folders.set(folder.toLowerCase(), folder);
+				}
+			}
+		}
+		const placed = extra.map(({ path, file }) => {
+			const parts = path.split('/');
+			const name = parts.pop();
+			let folder = '';
+			for (const part of parts) {
+				folder = folders.get((folder + part).toLowerCase()) || folder + part;
+				folder += '/';
+			}
+			return { path: folder + name, file };
+		});
+		const names = new Set(placed.map((entry) => entry.path.toLowerCase()));
+		return entries.filter((entry) => !names.has(entry.path.toLowerCase())).concat(placed);
+	}
+
 	function hasPath(paths, wanted) {
 		return paths.some((path) => path.toLowerCase() === wanted);
 	}
@@ -80,7 +106,7 @@
 		return entries.filter((entry) => /^game\/(zh_generals\/)?ini(zh)?\.big$/i.test(entry.path) || DATA_PACK.test(entry.path.replace(/^game\//i, '')));
 	}
 
-	const api = { usableParts, mapPicked, checkFolders, probeEntries };
+	const api = { usableParts, mapPicked, overlay, checkFolders, probeEntries };
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = api;
 	} else {

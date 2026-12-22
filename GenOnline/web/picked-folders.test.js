@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { usableParts, mapPicked, checkFolders, probeEntries } = require('./picked-folders.js');
+const { usableParts, mapPicked, overlay, checkFolders, probeEntries } = require('./picked-folders.js');
 
 const list = (...paths) => paths.map((path) => ({ path, file: { name: path } }));
 const names = (paths) => paths.map((entry) => entry.path);
@@ -33,6 +33,17 @@ test('mapPicked keeps the first of names that differ only in case', () => {
 test('mapPicked takes the separate Generals over a ZH_Generals folder in Zero Hour', () => {
 	const { entries } = mapPicked(list('INIZH.big', 'zh_generals/INI.big', 'zh_generals/old.big'), list('INI.big'));
 	assert.deepStrictEqual(names(entries), ['game/INIZH.big', 'game/ZH_Generals/INI.big']);
+});
+
+test('overlay puts the data pack into the picked Data folder', () => {
+	const entries = list('game/Data/Scripts/SkirmishScripts.scb', 'game/INIZH.big');
+	const result = names(overlay(entries, list('game/data/genonline_zerohour@1.gpk')));
+	assert.deepStrictEqual(result, ['game/Data/Scripts/SkirmishScripts.scb', 'game/INIZH.big', 'game/Data/genonline_zerohour@1.gpk']);
+});
+
+test('overlay replaces a picked file and keeps a new folder as it is', () => {
+	const result = overlay(list('game/Data/Pack.gpk'), [{ path: 'game/data/pack.gpk', file: 'new' }, { path: 'game/New/a', file: 'a' }]);
+	assert.deepStrictEqual(result, [{ path: 'game/Data/pack.gpk', file: 'new' }, { path: 'game/New/a', file: 'a' }]);
 });
 
 const zh = ['INIZH.big', 'data/genonline_zerohour@1.2.3.gpk'];
