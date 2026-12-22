@@ -62,7 +62,7 @@ export default {
 		}
 		// A folder address without its slash would load the page scripts from the folder above.
 		const last = key.split('/').pop();
-		if (!last.includes('.') && !url.pathname.endsWith('/')) {
+		if ((!last.includes('.') || RELEASE.test(last + '/')) && !url.pathname.endsWith('/')) {
 			return Response.redirect(url.origin + url.pathname + '/' + url.search, 301);
 		}
 		if (key.endsWith('/')) {
