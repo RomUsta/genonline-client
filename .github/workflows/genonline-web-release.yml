@@ -21,15 +21,36 @@ jobs:
     with:
       preset: web
 
-  # A release candidate keeps its own folder, and only a final release moves latest/.
+  # A release candidate keeps its own folder, and only the newest final release moves latest/.
+  # The check runs after the build, so an older release whose build ends last does not take latest/ back.
+  select-folders:
+    name: Select Preview Folders
+    needs: build-web
+    runs-on: ubuntu-24.04
+    outputs:
+      prefixes: ${{ steps.select.outputs.prefixes }}
+    steps:
+      - name: Select Folders
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")')
+          newest=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags" | sort -V | tail -n 1 || true)
+          prefixes="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_NAME" == "$newest" ]]; then
+            prefixes="$prefixes latest"
+          fi
+          echo "prefixes=$prefixes" >> "$GITHUB_OUTPUT"
+
   publish-web:
     name: Publish Web Preview
-    needs: build-web
+    needs: select-folders
     permissions:
       contents: read
     uses: ./.github/workflows/genonline-publish-web-preview.yml
     with:
-      prefixes: ${{ contains(github.ref_name, '-') && github.ref_name || format('{0} latest', github.ref_name) }}
+      prefixes: ${{ needs.select-folders.outputs.prefixes }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

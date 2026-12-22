@@ -81,23 +81,18 @@ let pickedError = '';
 // A preview site serves the data pack of its build, which takes the place of the pack in the picked folder.
 // A page served without packs, such as a local build, keeps the pack of the picked folder.
 async function servedPacks() {
-	try {
-		const response = await fetch('data/packs.txt', { cache: 'no-cache' });
-		if (!response.ok) {
-			return [];
-		}
-		const names = (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
-		return Promise.all(names.map(async (name) => {
-			const pack = await fetch('data/' + encodeURIComponent(name));
-			if (!pack.ok) {
-				throw new Error('the data pack ' + name + ' answered ' + pack.status);
-			}
-			return { path: 'game/data/' + name, file: await pack.blob() };
-		}));
-	} catch (error) {
-		console.error('The data pack of the page did not load: ' + error.message);
+	const response = await fetch('data/packs.txt', { cache: 'no-cache' });
+	if (!response.ok) {
 		return [];
 	}
+	const names = (await response.text()).split('\n').map((name) => name.trim()).filter((name) => /^[\w.@-]+\.gpk$/.test(name));
+	return Promise.all(names.map(async (name) => {
+		const pack = await fetch('data/' + encodeURIComponent(name));
+		if (!pack.ok) {
+			throw new Error('the data pack ' + name + ' answered ' + pack.status);
+		}
+		return { path: 'game/data/' + name, file: await pack.blob() };
+	}));
 }
 
 function pickedFilesModule(files) {
@@ -197,11 +192,7 @@ document.getElementById('generals').onchange = showImportState;
 // The game reads replays from its user data folder, which sits under HOME in browser storage.
 const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
 
-async function saveReplay(name, data) {
-	let folder = await navigator.storage.getDirectory();
-	for (const part of replayFolder) {
-		folder = await folder.getDirectoryHandle(part, { create: true });
-	}
+async function writeFile(folder, name, data) {
 	const writable = await (await folder.getFileHandle(name, { create: true })).createWritable();
 	try {
 		await writable.write(data);
@@ -210,6 +201,30 @@ async function saveReplay(name, data) {
 		throw error;
 	}
 	await writable.close();
+}
+
+async function saveReplay(name, data) {
+	let folder = await navigator.storage.getDirectory();
+	for (const part of replayFolder) {
+		folder = await folder.getDirectoryHandle(part, { create: true });
+	}
+	await writeFile(folder, name, data);
+}
+
+// An imported copy gets the data pack of this build too, in the Data folder it already has.
+async function savePacks(packs) {
+	const game = await (await navigator.storage.getDirectory()).getDirectoryHandle('game');
+	let data = 'data';
+	for await (const name of game.keys()) {
+		if (name.toLowerCase() === data) {
+			data = name;
+			break;
+		}
+	}
+	const folder = await game.getDirectoryHandle(data, { create: true });
+	for (const { path, file } of packs) {
+		await writeFile(folder, path.split('/').pop(), file);
+	}
 }
 
 document.getElementById('import').onclick = async () => {
@@ -250,10 +265,19 @@ document.getElementById('import').onclick = async () => {
 
 async function start(args, files) {
 	let picked;
-	if (files) {
-		status.textContent = 'Loading the data pack of this build.';
+	status.textContent = 'Loading the data pack of this build.';
+	try {
 		const packs = await servedPacks();
-		picked = pickedFilesModule(PickedFolders.overlay(files, packs));
+		if (files) {
+			picked = pickedFilesModule(PickedFolders.overlay(files, packs));
+		} else if (packs.length > 0) {
+			await savePacks(packs);
+		}
+	} catch (error) {
+		busy = false;
+		await showImportState();
+		status.textContent = 'Loading the data pack failed: ' + error.message + '. Press Play to try again.';
+		return;
 	}
 	document.getElementById('setup').style.display = 'none';
 	fitGame();

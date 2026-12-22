@@ -8,7 +8,7 @@ with the cross-origin headers the game needs and relays replays from the match d
 | --- | --- | --- |
 | `pr/<number>/` | GenOnline CI, for pull requests from branches of this repository | with each push |
 | `v<version>/` | GenOnline Web Release, for each pushed `v` tag | never |
-| `latest/` | GenOnline Web Release, for a tag without a `-` suffix | with each release |
+| `latest/` | GenOnline Web Release, for the newest tag without a `-` suffix | with each release |
 
 All folders share one site, so the game folders a tester imports there serve every preview. Pull requests from forks
 get no preview, because their CI runs without the repository secrets.
@@ -36,4 +36,4 @@ Without the secrets the preview jobs end with a notice and CI stays green.
 
 Each preview run deploys the Worker from the branch it builds, so a change to the Worker reaches the site with the next
 preview. The data pack of the build ships in `data/` next to the page, and the page reads it in place of the pack in
-the picked Zero Hour folder.
+the picked Zero Hour folder. Play saves it into an imported copy.
