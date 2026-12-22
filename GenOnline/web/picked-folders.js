@@ -15,6 +15,7 @@
 	// The folders take the layout of the import, Zero Hour at game and Generals at game/ZH_Generals.
 	// Names that differ only in case keep the first file, because a Windows folder never holds both.
 	function mapPicked(zeroHour, generals) {
+		zeroHour = zeroHour.filter(({ path }) => !path.toLowerCase().startsWith('zh_generals/'));
 		const seen = new Map();
 		const skipped = [];
 		const duplicates = [];

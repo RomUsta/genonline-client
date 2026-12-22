@@ -30,9 +30,9 @@ test('mapPicked keeps the first of names that differ only in case', () => {
 	assert.deepStrictEqual(duplicates, ['game/data/a.INI']);
 });
 
-test('mapPicked lets a Zero Hour ZH_Generals folder collide with the Generals mount case-insensitively', () => {
-	const { duplicates } = mapPicked(list('zh_generals/INI.big'), list('INI.big'));
-	assert.deepStrictEqual(duplicates, ['game/ZH_Generals/INI.big']);
+test('mapPicked takes the separate Generals over a ZH_Generals folder in Zero Hour', () => {
+	const { entries } = mapPicked(list('INIZH.big', 'zh_generals/INI.big', 'zh_generals/old.big'), list('INI.big'));
+	assert.deepStrictEqual(names(entries), ['game/INIZH.big', 'game/ZH_Generals/INI.big']);
 });
 
 const zh = ['INIZH.big', 'data/genonline_zerohour@1.2.3.gpk'];
