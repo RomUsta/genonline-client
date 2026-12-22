@@ -78,7 +78,6 @@ function checkPicked() {
 
 let pickedError = '';
 
-// A preview site serves the data pack of its build, which takes the place of the pack in the picked folder.
 // A page served without packs, such as a local build, keeps the pack of the picked folder.
 async function servedPacks() {
 	const response = await fetch('data/packs.txt', { cache: 'no-cache' });
@@ -211,7 +210,6 @@ async function saveReplay(name, data) {
 	await writeFile(folder, name, data);
 }
 
-// An imported copy gets the data pack of this build too, in the Data folder it already has.
 async function savePacks(packs) {
 	const game = await (await navigator.storage.getDirectory()).getDirectoryHandle('game');
 	let data = 'data';

@@ -21,7 +21,6 @@ jobs:
     with:
       preset: web
 
-  # A release candidate keeps its own folder, and only the newest final release moves latest/.
   # The check runs after the build, so an older release whose build ends last does not take latest/ back.
   select-folders:
     name: Select Preview Folders

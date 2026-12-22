@@ -36,7 +36,6 @@
 		return { entries: Array.from(seen.values()), skipped, duplicates };
 	}
 
-	// The extra files take the place of picked files with the same name and join the picked folders whatever their case.
 	// The game looks into the folder that matches its spelling first, so a data folder next to Data hides Data/Scripts.
 	function overlay(entries, extra) {
 		const folders = new Map();

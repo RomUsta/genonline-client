@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Uploads a staged web client folder to the preview bucket under each prefix given after the folder.
 # Usage: publish.sh <folder> <prefix>...
 # The upload goes through the S3 API of R2 because a token that is limited to one bucket is refused by the REST API that Wrangler uses.
 set -euo pipefail

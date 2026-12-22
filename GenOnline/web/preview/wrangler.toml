@@ -1,4 +1,3 @@
-# The Generals Online CI deploys this Cloudflare Worker, which serves the web client previews.
 # CI uploads to the bucket named here, see GenOnline/docs/web-previews.md.
 name = "genonline-web-previews"
 main = "worker.js"
