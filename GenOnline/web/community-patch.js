@@ -5,7 +5,7 @@
 	// The archive of a patch that the player installed at the top of the game folder.
 	const INSTALLED = /^game\/[^/]*CommunityPatch[^/]*\.big$/i;
 
-	// The newest release comes first, as GitHub lists them. A release without a digest cannot be checked and is left out.
+	// The releases keep the order of GitHub with the newest first, and one without a digest is left out because its download cannot be checked.
 	function releasesFrom(list) {
 		const releases = [];
 		for (const release of list) {
