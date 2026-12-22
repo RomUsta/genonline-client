@@ -127,6 +127,16 @@ const gameButtons = buttons.slice(1);
 // An import, a replay save or a running game owns the buttons, so a late storage check leaves them alone.
 let busy = false;
 
+// The folder inputs lock too, because the game starts with the folders that were checked before the wait.
+function setBusy(on) {
+	busy = on;
+	document.getElementById('zerohour').disabled = on;
+	document.getElementById('generals').disabled = on;
+	if (on) {
+		buttons.forEach((button) => button.disabled = true);
+	}
+}
+
 // The marker exists only after both folders copied completely, so a cancelled or failed import cannot start the game.
 const importMarker = 'import-complete';
 
@@ -194,8 +204,7 @@ document.getElementById('import').onclick = async () => {
 		showImportState();
 		return;
 	}
-	busy = true;
-	buttons.forEach((button) => button.disabled = true);
+	setBusy(true);
 	try {
 		const root = await navigator.storage.getDirectory();
 		await root.removeEntry(importMarker).catch((error) => {
@@ -215,7 +224,7 @@ document.getElementById('import').onclick = async () => {
 		status.textContent = 'Import failed: ' + error.message + '. Import again before you play.';
 		document.getElementById('import').disabled = false;
 	}
-	busy = false;
+	setBusy(false);
 };
 
 function start(args, files) {
@@ -247,8 +256,7 @@ function start(args, files) {
 
 // Play reads the first bytes of the key files, so a file that changed or lost access after the pick shows a message instead of a stalled game.
 async function startChecked(args) {
-	busy = true;
-	buttons.forEach((button) => button.disabled = true);
+	setBusy(true);
 	// The game gets the files that were checked, even when the folders change during the check.
 	const files = foldersPicked() ? pickedFiles() : null;
 	if (files) {
@@ -257,7 +265,7 @@ async function startChecked(args) {
 				await entry.file.slice(0, 1).arrayBuffer();
 			}
 		} catch (error) {
-			busy = false;
+			setBusy(false);
 			await showImportState();
 			status.textContent = 'A chosen file cannot be read, so choose the folders again: ' + error.message + '.';
 			return;
@@ -279,14 +287,13 @@ document.getElementById('play').onclick = () => {
 
 // The data is a file from the picker or a promise of the bytes behind a replay address.
 async function watchReplay(name, data) {
-	busy = true;
-	buttons.forEach((button) => button.disabled = true);
+	setBusy(true);
 	try {
 		await saveReplay(name, await data);
 	} catch (error) {
 		// Play starts the game without a replay that does not load.
 		pendingReplay = null;
-		busy = false;
+		setBusy(false);
 		document.getElementById('import').disabled = false;
 		await showImportState();
 		status.textContent = 'Loading the replay failed: ' + error.message + '.';
