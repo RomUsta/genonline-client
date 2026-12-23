@@ -766,7 +766,7 @@ void ArchiveFileSystem::mountDataPacks(const std::vector<std::string>* include)
 	// GenOnline @bugfix bobtista 14/12/2026 A release build without its baseline pack falls back to the retail menus, which players report as the old options menu.
 	if (include == nullptr && genOnlineArchives.empty() && GenOnlineRealtime::IsReleaseTag(GitTag))
 	{
-		const std::string missing = executableFolder + baseline[0];
+		const std::string missing = executableFolder + entries[0];
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "Baseline data pack could not be mounted, the game exits: %s", missing.c_str());
 		if (!(TheGlobalData && TheGlobalData->m_headless))
 		{
